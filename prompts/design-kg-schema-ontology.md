@@ -939,6 +939,7 @@ RDB 행은 원본 DB에 그대로 두며 그래프 노드와 관계로 복제하
   시험 자료, 검토 파일을 말함.  
   답변 대기인 담당자 질문, 승인 전인 맞추기 표 행 수, 확인이 필요한 채 남은 가정, 되돌아가기 횟수도 적음.  
   이 정보가 없으면 승인본이 남은 일 없이 끝난 것처럼 읽힘.  
+  기록을 만든 주체와 방법도 `made_by`에 적음. 스크립트로 만들었으면 그 스크립트의 경로를 함께 적음.  
   `rdb_mapping.json`과 `unit_text_rules.json`은 원래 자리에 두고 `approval.json`이 지문으로 묶음.  
 
 - 출력파일: 승인본 Turtle, `rdb_mapping.json`, `graph_schema.json`, `schema.mmd`, `unit_text_rules.json`,  
