@@ -1,0 +1,6 @@
+# 실행 결과, 로그, Groq 호출 장부, 평가 기록은 Git 에 올리지 않음
+data/
+results/
+__pycache__/
+# 교육생 파일(--mine 실행 때 my_search.template.py 에서 복사됨)
+my_search.py

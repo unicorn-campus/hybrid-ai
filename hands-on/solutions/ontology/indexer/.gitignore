@@ -1,0 +1,5 @@
+# 실행 결과, 로그, 캐시는 Git에 올리지 않음
+data/
+__pycache__/
+# 교육생 파일(--mine 실행 때 my_onto.template.py 에서 복사됨)
+my_onto.py
