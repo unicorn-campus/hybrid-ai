@@ -80,7 +80,7 @@ def main() -> int:
     choices = {c["cq"]: c for c in teacher["cq_choices"]}
 
     print("── 1. 온톨로지 읽기")
-    check("역량 질문 19개를 md 표에서 읽음", len(paths) == 19, str(len(paths)))
+    check("역량 질문 20개를 md 표에서 읽음", len(paths) == 20, str(len(paths)))
     check("지식 경로는 다섯 가지", {c["path"] for c in choices.values()} ==
           {"문서 검색", "문서 간 연결", "전체 모음", "DB 조회", "DB와 문서의 조합"})
     check("모든 역량 질문(CQ-09 제외)에 클래스가 하나 이상", all(c["classes"] for q, c in choices.items() if q != "CQ-09"))
@@ -98,7 +98,13 @@ def main() -> int:
     check("CP-03 결과가 평가셋 filters 의 표시와 같음(M-1042)", teacher["cross"]["CP-03"][0] == "m_59853c3d8e1e3c25")
     check("CP-02 카드 이름 → 상품 키(' 카드' 떼고 표와 전체 일치), 없는 이름은 None",
           teacher["cross"]["CP-02"] == ["D2-C001", "D2-C021", None], str(teacher["cross"]["CP-02"]))
-    check("CP-05 표는 승인된 줄이 없어 모두 None", teacher["cross"]["CP-05"] == [None, None, None])
+    check("CP-05 표에 카드 이름을 넣으면 None(출발 값은 업종 코드)", teacher["cross"]["CP-05"] == [None, None, None])
+    p5 = next(p for ps in teacher["crossing_points"].values() for p in ps if p["id"] == "CP-05")
+    food = core.cross(onto, p5, "식비")
+    check("CP-05 업종 코드 식비 → 문서 업종 낱말 여럿(승인 줄만)", isinstance(food, list) and "마트" in food
+          and "하루상점" not in food, str(food))
+    check("CQ-20 은 연결 지점 CP-05, 길은 DB와 문서의 조합", choices["CQ-20"]["points"] == ["CP-05"]
+          and choices["CQ-20"]["path"] == "DB와 문서의 조합", str(choices.get("CQ-20")))
 
     print("── 3. 조회 매핑과 조회문 걸러 내기")
     cols = teacher["allowed_columns"]

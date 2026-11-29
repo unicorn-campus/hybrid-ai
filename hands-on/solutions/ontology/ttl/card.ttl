@@ -214,7 +214,7 @@ card:CardProduct a owl:Class ;
     card:source "RDB" , "문서:benefit_guide" , "문서:consult_log" ;
     card:mergedFrom "RDB card:CardProduct(public.product), 혜택 안내서 후보 Card, 상담 후보 Card. 모두 카드 종류를 가리키며 안내서 메타데이터의 card_id 64개가 상품 키와 같고 회원 60명 조회에서 본 상품 56개의 이름이 안내서 card_name 과 모두 같음"@ko ;
     card:valueList "G-16" ;
-    card:competencyQuestion "CQ-05" , "CQ-06" , "CQ-11" , "CQ-12" , "CQ-16" , "CQ-17" .
+    card:competencyQuestion "CQ-05" , "CQ-06" , "CQ-11" , "CQ-12" , "CQ-16" , "CQ-17" , "CQ-20" .
 
 card:DelinquencyStatus a owl:Class ;
     rdfs:label "달별 연체 현황"@ko ; card:graphName "DelinquencyStatus" ;
@@ -257,7 +257,7 @@ card:MerchantMonthlyUsage a owl:Class ;
     card:nameSteps '["strip"]' ;
     card:source "RDB" ;
     card:mergedFrom "RDB card:MerchantMonthlyUsage(집계 뷰에서 둔 클래스)"@ko ;
-    card:competencyQuestion "CQ-15" .
+    card:competencyQuestion "CQ-15" , "CQ-20" .
 
 card:Merchant a owl:Class ;
     rdfs:label "가맹점"@ko ; card:graphName "Merchant" ;
@@ -271,7 +271,7 @@ card:Merchant a owl:Class ;
     card:source "RDB" ;
     card:mergedFrom "RDB card:Merchant(public.merchant)"@ko ;
     card:splitFrom "약관과 혜택 안내서의 후보 Merchant 는 역량 질문에 쓰이지 않아 Phase 5 에서 버렸음"@ko ;
-    card:competencyQuestion "CQ-15" .
+    card:competencyQuestion "CQ-15" , "CQ-20" .
 
 card:Clause a owl:Class ;
     rdfs:label "약관 조항"@ko ; card:graphName "Clause" ;
@@ -301,7 +301,7 @@ card:BenefitItem a owl:Class ;
     card:source "문서:benefit_guide" ;
     card:mergedFrom "혜택 안내서 후보 Benefit, Voucher(혜택 방식의 하나), Condition(4개 이름), Limit, Exclusion. 조건, 한도, 제외 조건은 자기 키 없이 항목 하나를 설명하는 값이라 속성으로 접음. 글자로 합치면 350,000원 실적 조건 같은 공통 노드에 모든 항목이 몰림"@ko ;
     card:valueList "G-06" , "G-07" , "G-08" , "G-09" , "G-10" ;
-    card:competencyQuestion "CQ-05" , "CQ-06" , "CQ-11" , "CQ-16" , "CQ-17" .
+    card:competencyQuestion "CQ-05" , "CQ-06" , "CQ-11" , "CQ-16" , "CQ-17" , "CQ-20" .
 
 card:TargetCategory a owl:Class ;
     rdfs:label "혜택 대상 업종"@ko ; card:graphName "TargetCategory" ;
@@ -315,7 +315,7 @@ card:TargetCategory a owl:Class ;
     card:source "문서:benefit_guide" ;
     card:mergedFrom "혜택 안내서 후보 Category, IndustryCategory, MerchantCategory. 세 이름 모두 혜택의 대상 업종을 가리킴"@ko ;
     card:splitFrom "RDB 가맹점 업종 코드와는 낱말이 달라(문서는 동물병원, 마트 등 세부 업종) 합치지 않음"@ko ;
-    card:competencyQuestion "CQ-11" .
+    card:competencyQuestion "CQ-11" , "CQ-20" .
 
 card:Consultation a owl:Class ;
     rdfs:label "상담"@ko ; card:graphName "Consultation" ;
@@ -433,16 +433,16 @@ card:hasMerchantUsage a owl:ObjectProperty ; rdfs:label "가맹점 사용"@ko ; 
     rdfs:comment "카드의 가맹점 달별 사용 집계"@ko ; card:competencyQuestion "CQ-15" .
 card:atMerchant a owl:ObjectProperty ; rdfs:label "어느 가맹점"@ko ; card:graphName "AT_MERCHANT" ;
     rdfs:domain card:MerchantMonthlyUsage ; rdfs:range card:Merchant ; card:source "RDB" ;
-    rdfs:comment "집계 줄이 어느 가맹점의 것인지"@ko ; card:competencyQuestion "CQ-15" .
+    rdfs:comment "집계 줄이 어느 가맹점의 것인지"@ko ; card:competencyQuestion "CQ-15" , "CQ-20" .
 
 card:offersBenefit a owl:ObjectProperty ; rdfs:label "혜택을 줌"@ko ; card:graphName "OFFERS_BENEFIT" ;
     rdfs:domain card:CardProduct ; rdfs:range card:BenefitItem ; card:source "문서:benefit_guide" ;
     rdfs:comment "카드상품이 혜택 항목을 줌. 후보 CARD_HAS_BENEFIT, CARD_OFFERED_BENEFIT, HAS_BENEFIT, OFFERS 를 합침"@ko ;
-    card:competencyQuestion "CQ-05" , "CQ-06" , "CQ-11" , "CQ-16" , "CQ-17" .
+    card:competencyQuestion "CQ-05" , "CQ-06" , "CQ-11" , "CQ-16" , "CQ-17" , "CQ-20" .
 card:targetsCategory a owl:ObjectProperty ; rdfs:label "대상 업종"@ko ; card:graphName "TARGETS_CATEGORY" ;
     rdfs:domain card:BenefitItem ; rdfs:range card:TargetCategory ; card:source "문서:benefit_guide" ;
     rdfs:comment "혜택 항목이 대상으로 삼는 업종. 후보 APPLIES_TO(업종으로 쓰인 것만), APPLIES_TO_CATEGORY, BELONGS_TO_CATEGORY, BENEFIT_APPLIES_TO_CATEGORY, BENEFIT_FOR_CATEGORY, TARGETS 를 합침"@ko ;
-    card:competencyQuestion "CQ-11" .
+    card:competencyQuestion "CQ-11" , "CQ-20" .
 card:aboutMember a owl:ObjectProperty ; rdfs:label "상담받은 회원"@ko ; card:graphName "ABOUT_MEMBER" ;
     rdfs:domain card:Consultation ; rdfs:range card:Member ; card:source "문서:consult_log" ;
     rdfs:comment "상담 기록이 어느 회원의 것인지. 후보 ATTENDED, HAS_CUSTOMER, INVOLVES_CUSTOMER, PARTICIPATES_IN 을 상담에서 회원 쪽 한 방향으로 합침"@ko ;
@@ -720,11 +720,11 @@ card:CP-04 a card:CrossingPoint ; rdfs:label "같은 회원의 상담 기록 묶
     card:linkStatus "승인 후보" ; card:managerQuestion "MQ-08" .
 
 card:CP-05 a card:CrossingPoint ; rdfs:label "업종"@ko ;
-    card:competencyQuestion "CQ-11" , "CQ-15" ;
+    card:competencyQuestion "CQ-11" , "CQ-15" , "CQ-20" ;
     card:fromSource "RDB 업무 뷰" ; card:fromPlace card:merchantCategory ;
     card:toSource "문서:benefit_guide" ; card:toPlace card:categoryName ;
     card:matchKind "맞추기 표" ; card:matchTable card:CategoryTable ;
     card:lookupOrder "1. 업무 뷰에서 업종 코드를 읽음. 2. 맞추기 표에서 그 코드에 짝지은 혜택 대상 업종을 찾음. 3. 그 업종을 대상으로 삼는 혜택 항목을 읽음"@ko ;
-    card:uniqueness "RDB 쪽 가맹점 이름 80개가 업종 하나씩(회원 60명 조회). 문서 쪽 업종은 세부 업종 낱말이라 코드 8가지와 글자로 맞지 않음. 맞추기 표 행 0건이라 유일성은 셀 수 없음(미검증)"@ko ;
-    card:linkStatus "needs_review" ;
-    rdfs:comment "두 쪽을 함께 쓰는 역량 질문이 아직 없어(CQ-11 은 문서만, CQ-15 는 표만) 표를 비워 두고 needs_review 로 남김"@ko .
+    card:uniqueness "문서 업종 낱말 하나는 코드 하나에만 짝지음. 코드 하나에는 낱말 여럿(한 대 여럿)"@ko ;
+    card:linkStatus "승인 후보" ;
+    rdfs:comment "CQ-20 이 두 쪽을 함께 씀. 업종 매핑표(maps/category.ttl)는 낱말 뜻으로 짝지은 후보라 담당자 승인이 필요함(2026-11-29 CP-05 시험)"@ko .

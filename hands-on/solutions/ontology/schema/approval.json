@@ -43,6 +43,26 @@
         "answer": "추천안대로 확정",
         "record": "decisions.json 의 item phase9_match_rows_approved",
         "rows_approved": 70
+      },
+      {
+        "item": "업종 매핑표(CP-05) 줄 승인과 역량 질문 CQ-20 추가",
+        "decided_by": "사용자(담당자 역할)",
+        "decided_at": "2026-11-29",
+        "answer": "매핑표 승인해요. 승인본에 올려요.",
+        "record": ".temp/cp05-trial/RUN_LOG.md(시험 기록)",
+        "rows_approved": 57,
+        "rows_needs_review": 12,
+        "files": [
+          "competency_questions.md",
+          "crossing_points.json",
+          "ttl/card.ttl",
+          "ttl/maps/category.ttl"
+        ],
+        "code_changes": [
+          "indexer/core_onto.py 맞추기 표 한 값 여러 짝",
+          "retriever/search_onto.py 값으로 건너는 연결 지점(value_crossings), 뷰 열 이름 찾기, 표 짝 근거"
+        ],
+        "note": "ontology.files_sha256 와 last_test 는 버전 2 승인 때 값이라 이 변경을 반영하지 않음. 다음 버전 승인 때 다시 셈"
       }
     ]
   },
@@ -1107,8 +1127,8 @@
     "assumption_note": "각 Phase 승인이 추천안대로 이뤄졌고, 이 가정들이 사용자나 현업에게 하나씩 확인됐다는 기록은 없음",
     "match_table_rows": {
       "counts_by_status": {
-        "needs_review": 0,
-        "approved": 70,
+        "needs_review": 12,
+        "approved": 127,
         "not_linked": 0
       },
       "by_table": {
@@ -1118,8 +1138,8 @@
           "not_linked": 0
         },
         "category.ttl": {
-          "needs_review": 0,
-          "approved": 0,
+          "needs_review": 12,
+          "approved": 57,
           "not_linked": 0
         },
         "segment.ttl": {
@@ -1129,7 +1149,7 @@
         }
       },
       "all_before_approval": false,
-      "note": "70줄 모두 approved(카드 이름 64줄, 고객군 6줄, 업종 0줄). 근거를 확인하지 못해 그대로 둔 줄은 0줄"
+      "note": "127줄 approved(카드 이름 64줄, 고객군 6줄, 업종 57줄). 업종 12줄은 뜻이 갈려 needs_review(2026-11-29 CP-05 채움)"
     },
     "remaining_work": [
       "MQ-02: 열두 달 집계 업무 뷰가 RDB에 생긴 뒤 RDB 매핑과 Turtle을 고쳐 새 버전으로 올림",

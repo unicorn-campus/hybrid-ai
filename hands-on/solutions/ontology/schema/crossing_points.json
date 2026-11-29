@@ -83,7 +83,7 @@
     {
       "id": "CP-05",
       "name": "업종",
-      "competency_questions": ["CQ-11", "CQ-15"],
+      "competency_questions": ["CQ-11", "CQ-15", "CQ-20"],
       "eval_questions": ["Q25", "Q29"],
       "from": { "source": "RDB 업무 뷰", "place": "app.merchant_usage.category" },
       "to": { "source": "카드 혜택 안내 문서", "place": "혜택 항목의 대상 업종 문장" },
@@ -91,17 +91,17 @@
         "1. 업무 뷰에서 이 회원이 많이 쓴 업종 이름을 읽음",
         "2. 그 업종을 대상으로 삼는 혜택 항목을 문서에서 찾음"
       ],
-      "match_rule": "맞추기 표가 필요함",
+      "match_rule": "맞추기 표(업종 매핑표 maps/category.ttl). RDB 업종 코드 하나에 문서 업종 낱말 여럿",
       "checked": "업무 뷰의 업종은 교육, 쇼핑, 주유, 해외, 식비, 생활, 여행, 교통 여덟 가지임. 문서의 대상 업종은 '가상 편의점 하루상점', '마트 살림곳', '커피점 나무잔'처럼 가맹점 이름 섞인 문장이라 그대로 맞지 않음",
-      "uniqueness": "미검증. 두 쪽 낱말이 서로 달라 맞추기 표를 만들기 전에는 셀 수 없음",
-      "status": "needs_review",
-      "risk": "지금 역량 질문 가운데 두 쪽을 동시에 쓰는 것은 없음(CQ-11은 문서만, CQ-15는 표만 씀). 다음 Phase에서 필요해지면 맞추기 표를 만들어야 함"
+      "uniqueness": "문서 업종 낱말 하나는 코드 하나에만 짝지음. 코드 하나에는 낱말 여럿(한 대 여럿). 승인 57줄, 보류 12줄",
+      "status": "approved_candidate",
+      "risk": "CQ-20이 두 쪽을 함께 씀(2026-11-29 추가). 업종 코드 여덟 가지의 뜻을 적은 자료가 없어 낱말 뜻으로 짝지었고 담당자가 승인함(답 원문 '매핑표 승인해요'). 뜻이 갈리는 낱말 12개는 needs_review, 가맹점 이름이 업종으로 뽑힌 낱말 13개는 짝 없음"
     }
   ],
   "summary": {
     "total": 5,
-    "approved_candidate": 3,
-    "needs_review": 2,
+    "approved_candidate": 4,
+    "needs_review": 1,
     "not_linked": 0,
     "crossing_two_sources": 4,
     "inside_one_source": 1
@@ -112,6 +112,12 @@
       "what": "CP-03 을 '끊김'에서 '쓸 수 있음'으로 고침",
       "why": "상담 쪽 회원 표시가 회원 번호의 sha256 앞 16자리로 만들어진 것을 안내 문서에서 확인하고, 회원 12명 전부로 대조해 맞음을 확인함",
       "effect": "보류 문항 H02 와 H03 이 확정 문항 Q32 와 Q33 으로 올라가고 역량 질문 CQ-18, CQ-19 가 생김"
+    },
+    {
+      "when": "2026-11-29 CP-05 채움",
+      "what": "역량 질문 CQ-20 추가와 업종 매핑표 69줄(승인 57, 보류 12)",
+      "why": "교재가 '두 쪽을 함께 쓰는 역량 질문이 없어 업종 표가 비어 있음'이라 하여 시험(.temp/cp05-trial/RUN_LOG.md) 뒤 담당자 승인으로 올림",
+      "effect": "CP-05 가 needs_review 에서 approved_candidate 로. 검색기가 업무 뷰 업종 값을 문서 혜택 대상 업종으로 바꿔 혜택과 카드를 찾음"
     }
   ]
 }

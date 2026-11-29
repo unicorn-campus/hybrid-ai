@@ -1,9 +1,219 @@
 @prefix card: <https://hanbit-card.example/ontology#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
-# CP-05 업종 맞추기 표. 문서의 세부 업종 낱말과 RDB 업종 코드 8가지를 잇는 근거가 아직 없어 행 없이 둠
-# 두 쪽을 함께 쓰는 역량 질문이 없음(CQ-11 은 문서만, CQ-15 는 표만)
+# CP-05 업종 매핑표(2026-11-29 담당자 승인). RDB 업종 코드 8가지(A-03) → 문서의 혜택 대상 업종 낱말(인덱싱된 82개 가운데)
+# 코드의 뜻을 적은 자료가 없어 낱말 뜻으로 짝지음. approved 57줄은 담당자가 승인함. needs_review 12줄은 검색에 쓰지 않음
+# 코드 하나에 낱말 여럿(한 대 여럿). 검색기는 같은 fromValue 의 줄을 모두 읽어 낱말 목록으로 씀
+# 짝지을 코드가 없는 낱말(가맹점 이름이 업종으로 뽑혔거나 업종이 아님): 간편결제, 사업자, 은행, 예약몰, 일터문구·배송사, 생활고지, 맑은집, 새길택배, 화면극장, 서비스 화면극장, 소리서재, 생각도우미, 모아장터
 
 card:CategoryTable a card:MatchTable ;
-    rdfs:label "업종 맞추기 표"@ko ;
-    rdfs:comment "RDB 가맹점 업종 코드(card:MerchantCategoryScheme)와 혜택 대상 업종(card:TargetCategory)을 짝지을 표. 행 0건, needs_review"@ko .
+    rdfs:label "업종 매핑표"@ko ;
+    rdfs:comment "RDB 가맹점 업종 코드(card:MerchantCategoryScheme)를 혜택 대상 업종(card:TargetCategory) 낱말로 바꾸는 표. 코드 하나에 낱말 여럿"@ko ;
+    card:row card:category_R01 ,
+        card:category_R02 ,
+        card:category_R03 ,
+        card:category_R04 ,
+        card:category_R05 ,
+        card:category_R06 ,
+        card:category_R07 ,
+        card:category_R08 ,
+        card:category_R09 ,
+        card:category_R10 ,
+        card:category_R11 ,
+        card:category_R12 ,
+        card:category_R13 ,
+        card:category_R14 ,
+        card:category_R15 ,
+        card:category_R16 ,
+        card:category_R17 ,
+        card:category_R18 ,
+        card:category_R19 ,
+        card:category_R20 ,
+        card:category_R21 ,
+        card:category_R22 ,
+        card:category_R23 ,
+        card:category_R24 ,
+        card:category_R25 ,
+        card:category_R26 ,
+        card:category_R27 ,
+        card:category_R28 ,
+        card:category_R29 ,
+        card:category_R30 ,
+        card:category_R31 ,
+        card:category_R32 ,
+        card:category_R33 ,
+        card:category_R34 ,
+        card:category_R35 ,
+        card:category_R36 ,
+        card:category_R37 ,
+        card:category_R38 ,
+        card:category_R39 ,
+        card:category_R40 ,
+        card:category_R41 ,
+        card:category_R42 ,
+        card:category_R43 ,
+        card:category_R44 ,
+        card:category_R45 ,
+        card:category_R46 ,
+        card:category_R47 ,
+        card:category_R48 ,
+        card:category_R49 ,
+        card:category_R50 ,
+        card:category_R51 ,
+        card:category_R52 ,
+        card:category_R53 ,
+        card:category_R54 ,
+        card:category_R55 ,
+        card:category_R56 ,
+        card:category_R57 ,
+        card:category_R58 ,
+        card:category_R59 ,
+        card:category_R60 ,
+        card:category_R61 ,
+        card:category_R62 ,
+        card:category_R63 ,
+        card:category_R64 ,
+        card:category_R65 ,
+        card:category_R66 ,
+        card:category_R67 ,
+        card:category_R68 ,
+        card:category_R69 .
+
+card:category_R01 a card:MatchRow ; card:fromValue "식비" ; card:toValue "마트" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '마트'의 뜻이 RDB 업종 코드 '식비'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R02 a card:MatchRow ; card:fromValue "식비" ; card:toValue "편의점" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '편의점'의 뜻이 RDB 업종 코드 '식비'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R03 a card:MatchRow ; card:fromValue "식비" ; card:toValue "커피점" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '커피점'의 뜻이 RDB 업종 코드 '식비'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R04 a card:MatchRow ; card:fromValue "식비" ; card:toValue "커피" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '커피'의 뜻이 RDB 업종 코드 '식비'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R05 a card:MatchRow ; card:fromValue "식비" ; card:toValue "카페" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '카페'의 뜻이 RDB 업종 코드 '식비'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R06 a card:MatchRow ; card:fromValue "식비" ; card:toValue "음식점" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '음식점'의 뜻이 RDB 업종 코드 '식비'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R07 a card:MatchRow ; card:fromValue "식비" ; card:toValue "배달앱" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '배달앱'의 뜻이 RDB 업종 코드 '식비'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R08 a card:MatchRow ; card:fromValue "식비" ; card:toValue "배달" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '배달'의 뜻이 RDB 업종 코드 '식비'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R09 a card:MatchRow ; card:fromValue "식비" ; card:toValue "제과점" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '제과점'의 뜻이 RDB 업종 코드 '식비'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R10 a card:MatchRow ; card:fromValue "교통" ; card:toValue "도시철도" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '도시철도'의 뜻이 RDB 업종 코드 '교통'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R11 a card:MatchRow ; card:fromValue "교통" ; card:toValue "시내버스" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '시내버스'의 뜻이 RDB 업종 코드 '교통'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R12 a card:MatchRow ; card:fromValue "교통" ; card:toValue "교통" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '교통'의 뜻이 RDB 업종 코드 '교통'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R13 a card:MatchRow ; card:fromValue "교통" ; card:toValue "대중교통" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '대중교통'의 뜻이 RDB 업종 코드 '교통'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R14 a card:MatchRow ; card:fromValue "교통" ; card:toValue "버스·지하철" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '버스·지하철'의 뜻이 RDB 업종 코드 '교통'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R15 a card:MatchRow ; card:fromValue "교통" ; card:toValue "철도" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '철도'의 뜻이 RDB 업종 코드 '교통'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R16 a card:MatchRow ; card:fromValue "교통" ; card:toValue "택시앱" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '택시앱'의 뜻이 RDB 업종 코드 '교통'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R17 a card:MatchRow ; card:fromValue "교통" ; card:toValue "교통예약앱" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '교통예약앱'의 뜻이 RDB 업종 코드 '교통'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R18 a card:MatchRow ; card:fromValue "쇼핑" ; card:toValue "쇼핑몰" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '쇼핑몰'의 뜻이 RDB 업종 코드 '쇼핑'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R19 a card:MatchRow ; card:fromValue "쇼핑" ; card:toValue "온라인쇼핑" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '온라인쇼핑'의 뜻이 RDB 업종 코드 '쇼핑'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R20 a card:MatchRow ; card:fromValue "쇼핑" ; card:toValue "패션몰" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '패션몰'의 뜻이 RDB 업종 코드 '쇼핑'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R21 a card:MatchRow ; card:fromValue "쇼핑" ; card:toValue "단말기몰" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '단말기몰'의 뜻이 RDB 업종 코드 '쇼핑'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R22 a card:MatchRow ; card:fromValue "쇼핑" ; card:toValue "가구" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '가구'의 뜻이 RDB 업종 코드 '쇼핑'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R23 a card:MatchRow ; card:fromValue "쇼핑" ; card:toValue "생활소품몰" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '생활소품몰'의 뜻이 RDB 업종 코드 '쇼핑'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R24 a card:MatchRow ; card:fromValue "쇼핑" ; card:toValue "반려용품몰" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '반려용품몰'의 뜻이 RDB 업종 코드 '쇼핑'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R25 a card:MatchRow ; card:fromValue "쇼핑" ; card:toValue "반려동물 전용몰" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '반려동물 전용몰'의 뜻이 RDB 업종 코드 '쇼핑'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R26 a card:MatchRow ; card:fromValue "쇼핑" ; card:toValue "돌봄몰" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '돌봄몰'의 뜻이 RDB 업종 코드 '쇼핑'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R27 a card:MatchRow ; card:fromValue "쇼핑" ; card:toValue "차량몰" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '차량몰'의 뜻이 RDB 업종 코드 '쇼핑'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R28 a card:MatchRow ; card:fromValue "쇼핑" ; card:toValue "업무·생활몰" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '업무·생활몰'의 뜻이 RDB 업종 코드 '쇼핑'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R29 a card:MatchRow ; card:fromValue "쇼핑" ; card:toValue "사무용품몰" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '사무용품몰'의 뜻이 RDB 업종 코드 '쇼핑'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R30 a card:MatchRow ; card:fromValue "쇼핑" ; card:toValue "문구점" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '문구점'의 뜻이 RDB 업종 코드 '쇼핑'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R31 a card:MatchRow ; card:fromValue "쇼핑" ; card:toValue "서점" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '서점'의 뜻이 RDB 업종 코드 '쇼핑'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R32 a card:MatchRow ; card:fromValue "교육" ; card:toValue "교육" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '교육'의 뜻이 RDB 업종 코드 '교육'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R33 a card:MatchRow ; card:fromValue "교육" ; card:toValue "학원" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '학원'의 뜻이 RDB 업종 코드 '교육'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R34 a card:MatchRow ; card:fromValue "교육" ; card:toValue "온라인 강의" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '온라인 강의'의 뜻이 RDB 업종 코드 '교육'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R35 a card:MatchRow ; card:fromValue "주유" ; card:toValue "주유망" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '주유망'의 뜻이 RDB 업종 코드 '주유'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R36 a card:MatchRow ; card:fromValue "주유" ; card:toValue "주유소" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '주유소'의 뜻이 RDB 업종 코드 '주유'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R37 a card:MatchRow ; card:fromValue "여행" ; card:toValue "여행몰" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '여행몰'의 뜻이 RDB 업종 코드 '여행'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R38 a card:MatchRow ; card:fromValue "여행" ; card:toValue "리조트" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '리조트'의 뜻이 RDB 업종 코드 '여행'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R39 a card:MatchRow ; card:fromValue "여행" ; card:toValue "공항 라운지" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '공항 라운지'의 뜻이 RDB 업종 코드 '여행'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R40 a card:MatchRow ; card:fromValue "생활" ; card:toValue "통신사" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '통신사'의 뜻이 RDB 업종 코드 '생활'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R41 a card:MatchRow ; card:fromValue "생활" ; card:toValue "통신" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '통신'의 뜻이 RDB 업종 코드 '생활'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R42 a card:MatchRow ; card:fromValue "생활" ; card:toValue "전기" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '전기'의 뜻이 RDB 업종 코드 '생활'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R43 a card:MatchRow ; card:fromValue "생활" ; card:toValue "가스" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '가스'의 뜻이 RDB 업종 코드 '생활'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R44 a card:MatchRow ; card:fromValue "생활" ; card:toValue "공공요금" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '공공요금'의 뜻이 RDB 업종 코드 '생활'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R45 a card:MatchRow ; card:fromValue "생활" ; card:toValue "관리비" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '관리비'의 뜻이 RDB 업종 코드 '생활'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R46 a card:MatchRow ; card:fromValue "생활" ; card:toValue "렌탈사" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '렌탈사'의 뜻이 RDB 업종 코드 '생활'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R47 a card:MatchRow ; card:fromValue "생활" ; card:toValue "렌탈" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '렌탈'의 뜻이 RDB 업종 코드 '생활'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R48 a card:MatchRow ; card:fromValue "생활" ; card:toValue "운동시설" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '운동시설'의 뜻이 RDB 업종 코드 '생활'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R49 a card:MatchRow ; card:fromValue "생활" ; card:toValue "병원" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '병원'의 뜻이 RDB 업종 코드 '생활'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R50 a card:MatchRow ; card:fromValue "생활" ; card:toValue "약국" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '약국'의 뜻이 RDB 업종 코드 '생활'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R51 a card:MatchRow ; card:fromValue "생활" ; card:toValue "동물병원" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '동물병원'의 뜻이 RDB 업종 코드 '생활'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R52 a card:MatchRow ; card:fromValue "생활" ; card:toValue "세차" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '세차'의 뜻이 RDB 업종 코드 '생활'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R53 a card:MatchRow ; card:fromValue "생활" ; card:toValue "정비" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '정비'의 뜻이 RDB 업종 코드 '생활'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R54 a card:MatchRow ; card:fromValue "생활" ; card:toValue "차량 정비" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '차량 정비'의 뜻이 RDB 업종 코드 '생활'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R55 a card:MatchRow ; card:fromValue "생활" ; card:toValue "주차앱" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '주차앱'의 뜻이 RDB 업종 코드 '생활'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R56 a card:MatchRow ; card:fromValue "생활" ; card:toValue "주거플랫폼" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '주거플랫폼'의 뜻이 RDB 업종 코드 '생활'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R57 a card:MatchRow ; card:fromValue "생활" ; card:toValue "영상 서비스" ; card:rowStatus "approved" ;
+    card:basis "문서 업종 낱말 '영상 서비스'의 뜻이 RDB 업종 코드 '생활'에 듦(낱말 뜻으로 판단). 승인: 사용자(담당자 역할), 2026-11-29, 답 원문 '매핑표 승인해요'"@ko .
+card:category_R58 a card:MatchRow ; card:fromValue "주유" ; card:toValue "충전망" ; card:rowStatus "needs_review" ;
+    card:basis "문서 업종 낱말 '충전망'의 뜻이 RDB 업종 코드 '주유'에 듦(낱말 뜻으로 판단). 보류: 전기차 충전을 주유로 볼지 확인 필요"@ko .
+card:category_R59 a card:MatchRow ; card:fromValue "주유" ; card:toValue "수소충전망" ; card:rowStatus "needs_review" ;
+    card:basis "문서 업종 낱말 '수소충전망'의 뜻이 RDB 업종 코드 '주유'에 듦(낱말 뜻으로 판단). 보류: 수소 충전을 주유로 볼지 확인 필요"@ko .
+card:category_R60 a card:MatchRow ; card:fromValue "주유" ; card:toValue "충전기" ; card:rowStatus "needs_review" ;
+    card:basis "문서 업종 낱말 '충전기'의 뜻이 RDB 업종 코드 '주유'에 듦(낱말 뜻으로 판단). 보류: 전기차 충전을 주유로 볼지 확인 필요"@ko .
+card:category_R61 a card:MatchRow ; card:fromValue "여행" ; card:toValue "놀이공원" ; card:rowStatus "needs_review" ;
+    card:basis "문서 업종 낱말 '놀이공원'의 뜻이 RDB 업종 코드 '여행'에 듦(낱말 뜻으로 판단). 보류: 여가를 여행으로 볼지 생활로 볼지 확인 필요"@ko .
+card:category_R62 a card:MatchRow ; card:fromValue "여행" ; card:toValue "문화예약몰" ; card:rowStatus "needs_review" ;
+    card:basis "문서 업종 낱말 '문화예약몰'의 뜻이 RDB 업종 코드 '여행'에 듦(낱말 뜻으로 판단). 보류: 공연 예매를 여행으로 볼지 생활로 볼지 확인 필요"@ko .
+card:category_R63 a card:MatchRow ; card:fromValue "여행" ; card:toValue "영화관" ; card:rowStatus "needs_review" ;
+    card:basis "문서 업종 낱말 '영화관'의 뜻이 RDB 업종 코드 '여행'에 듦(낱말 뜻으로 판단). 보류: 여가를 여행으로 볼지 생활로 볼지 확인 필요"@ko .
+card:category_R64 a card:MatchRow ; card:fromValue "생활" ; card:toValue "서비스" ; card:rowStatus "needs_review" ;
+    card:basis "문서 업종 낱말 '서비스'의 뜻이 RDB 업종 코드 '생활'에 듦(낱말 뜻으로 판단). 보류: 뜻이 넓어 확인 필요"@ko .
+card:category_R65 a card:MatchRow ; card:fromValue "생활" ; card:toValue "AI 서비스" ; card:rowStatus "needs_review" ;
+    card:basis "문서 업종 낱말 'AI 서비스'의 뜻이 RDB 업종 코드 '생활'에 듦(낱말 뜻으로 판단). 보류: 구독 서비스를 생활로 볼지 확인 필요"@ko .
+card:category_R66 a card:MatchRow ; card:fromValue "생활" ; card:toValue "멤버십" ; card:rowStatus "needs_review" ;
+    card:basis "문서 업종 낱말 '멤버십'의 뜻이 RDB 업종 코드 '생활'에 듦(낱말 뜻으로 판단). 보류: 뜻이 넓어 확인 필요"@ko .
+card:category_R67 a card:MatchRow ; card:fromValue "생활" ; card:toValue "배송사" ; card:rowStatus "needs_review" ;
+    card:basis "문서 업종 낱말 '배송사'의 뜻이 RDB 업종 코드 '생활'에 듦(낱말 뜻으로 판단). 보류: 쇼핑으로 볼지 생활로 볼지 확인 필요"@ko .
+card:category_R68 a card:MatchRow ; card:fromValue "식비" ; card:toValue "하루상점" ; card:rowStatus "needs_review" ;
+    card:basis "문서 업종 낱말 '하루상점'의 뜻이 RDB 업종 코드 '식비'에 듦(낱말 뜻으로 판단). 보류: 가맹점 이름이 업종으로 뽑힘(대상 설명은 편의점)"@ko .
+card:category_R69 a card:MatchRow ; card:fromValue "해외" ; card:toValue "가맹점" ; card:rowStatus "needs_review" ;
+    card:basis "문서 업종 낱말 '가맹점'의 뜻이 RDB 업종 코드 '해외'에 듦(낱말 뜻으로 판단). 보류: 낱말만으로는 업종이 아님. 대상 설명에 '해외 일반 가맹점'이 있어 후보로만 둠"@ko .

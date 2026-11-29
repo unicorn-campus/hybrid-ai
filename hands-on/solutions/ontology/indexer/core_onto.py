@@ -183,7 +183,11 @@ class Ontology:
                         continue
                     to = g.value(row, CARD.toValue)
                     pref = self.onto.value(to, SKOS.prefLabel) if isinstance(to, URIRef) else None
-                    pairs[str(g.value(row, CARD.fromValue))] = str(pref) if pref is not None else str(to)
+                    key, val = str(g.value(row, CARD.fromValue)), str(pref) if pref is not None else str(to)
+                    if key in pairs:  # 같은 원천 값에 짝이 여럿이면 목록으로(예: 업종 코드 하나 → 문서 업종 낱말 여럿)
+                        pairs[key] = (pairs[key] if isinstance(pairs[key], list) else [pairs[key]]) + [val]
+                    else:
+                        pairs[key] = val
                 tables[str(table)] = {"file": rel, "pairs": pairs}
         return tables, skipped
 

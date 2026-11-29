@@ -375,7 +375,7 @@ def make_keys(res, ctx: dict) -> dict:
             for name in names_in_text(list(res.onto.tables[point["table"]]["pairs"]), ctx["clean_question"]):
                 value = steps.cross(res.onto, point, name)
                 if value:
-                    keys.setdefault(point["to_place"], []).append(value)
+                    keys.setdefault(point["to_place"], []).extend(value if isinstance(value, list) else [value])
                     ctx["trace"].append(f"{point['id']} {point['kind']}: '{name}' → {value}")
         elif point["from_place"] in session_keys and point["to_source"].startswith("문서:"):
             value = steps.cross(res.onto, point, session_keys[point["from_place"]])
@@ -515,6 +515,63 @@ def db_rows(res, ctx: dict, sql: str, title: str) -> tuple[list, list] | None:
     return cols, rows
 
 
+def is_value_point(res, point: dict) -> bool:
+    """RDB 에서 출발하되 키가 아닌 값(예: CP-05 업종 코드)으로 건너는 연결 지점인가. 이런 자리는 행을 모두 넘기지 않고
+    질문이 고른 값만 넘김(CP-05 시험에서 보탬)."""
+    if not point["from_source"].startswith("RDB") or point["kind"] != "맞추기 표":
+        return False
+    label = steps.class_of_property(res.onto, point["from_place"])
+    return bool(label) and point["from_place"] not in class_keys(res, label)
+
+
+def value_crossings(res, ctx: dict, choice: dict, keys: dict) -> set:
+    """값으로 건너는 연결 지점: 그 값이 든 뷰만 보여 주고 LLM 조회문으로 질문이 고른 값(예: 가장 많이 쓴 업종)을 읽은 뒤,
+    그 값만 맞추기 표로 도착 키로 바꿈."""
+    queried = set()
+    for pid in choice["points"]:
+        point = res.points[pid]
+        if not is_value_point(res, point):
+            continue
+        place = point["from_place"]
+        rdb_classes = [c for c in choice["classes"] if c in rdb_views(res)]
+        allowed = steps.allowed_columns(res.onto, rdb_classes)
+        hits = {v: c for v, cols in allowed.items() for c, d in cols.items()
+                if c == place or f"({place}," in d or f"({place})" in d}
+        if not hits:
+            continue
+        classes = [c for c in rdb_classes if set(steps.allowed_columns(res.onto, [c])) & set(hits)]
+        before = len(ctx["evidence"])
+        meaning = column_meanings(res).get(next(iter(hits.values())), place)
+        db_query(res, ctx, dict(choice, classes=classes),
+                 [f"이 조회는 질문이 고르는 {meaning} 값만 돌려줌. 카드나 다른 뷰는 읽지 않음. {meaning} 열로만 묶고(GROUP BY) "
+                  f"카드나 다른 열로 나누지 않음. 질문이 하나를 고르면(예: 가장 많이 쓴) 그 값 한 줄만 나오게 정렬하고 LIMIT 1"])
+        rows = [r for e in list(ctx["evidence"].values())[before:] if e["kind"] == "db" for r in e.get("rows", [])]
+        last_sql = next((q["sql"] for q in reversed(ctx["sql"]) if "rows" in q), "")
+        if rows and re.search(r"(?i)\border\s+by\b", last_sql):
+            rows = rows[:1]  # 정렬한 조회면 첫 줄이 질문이 고른 값(LLM 이 LIMIT 1 을 빠뜨려도 순위 첫 값만 넘김)
+        picked = []
+        for row in rows:
+            for name, value in row.items():
+                if value and any(name == c or name.startswith(c + "(") for c in hits.values()):
+                    picked.append(str(value))
+        bridge = []
+        for value in dict.fromkeys(picked):
+            mapped = steps.cross(res.onto, point, value)
+            got = mapped if isinstance(mapped, list) else [mapped] if mapped else []
+            for one in got:
+                keys.setdefault(point["to_place"], [])
+                if one not in keys[point["to_place"]]:
+                    keys[point["to_place"]].append(one)
+            bridge.append(f"{meaning} {value} → 문서의 {point['to_place']}: {', '.join(got) if got else '(짝 없음)'}")
+        if bridge:  # 두 원천을 잇는 표의 짝도 근거로 둠(없으면 LLM 이 DB 값과 문서 낱말을 잇지 못함)
+            label = table_label(res, point["table"], res.onto.tables[point["table"]]) if point["table"] else pid
+            add_evidence(ctx, "graph", f"{label}({pid})로 바꾼 값", "\n".join(bridge))
+        queried |= set(hits)
+        ctx["trace"].append(f"{pid} {point['kind']}(값으로 건넘): 조회 결과 {list(dict.fromkeys(picked))} → "
+                            f"{point['to_place']} {keys.get(point['to_place'])}")
+    return queried
+
+
 def db_lookups(res, ctx: dict, choice: dict, keys: dict) -> set:
     """RDB 에서 출발하는 연결 지점 가운데 세션에 없는 키(예: CP-01 상품 키)는 조회 매핑으로 조회문을 만들어 읽음."""
     queried = set()
@@ -523,6 +580,8 @@ def db_lookups(res, ctx: dict, choice: dict, keys: dict) -> set:
         point = res.points[pid]
         if not point["from_source"].startswith("RDB") or point["from_place"] in session_props(res):
             continue  # 세션으로 받는 키(회원 키)는 make_keys 가 이미 바꿈
+        if is_value_point(res, point):
+            continue  # 값으로 건너는 자리는 value_crossings 가 질문이 고른 값만 넘김
         allowed = steps.allowed_columns(res.onto, rdb_classes)
         view = next((v for v, cols in allowed.items()
                      if any(f"({point['from_place']}," in desc or f"({point['from_place']})" in desc
@@ -536,14 +595,17 @@ def db_lookups(res, ctx: dict, choice: dict, keys: dict) -> set:
             continue
         cols, rows = db_rows(res, ctx, sql, f"{pid} {point['from_place']} 읽기")
         queried.add(view)
-        column = point["from_place"] if point["from_place"] in cols else None
+        # 뷰 열 이름이 속성 이름과 다를 수 있음(예: category ↔ merchant_category). 조회 매핑 설명의 괄호 속 이름으로 찾음
+        place = point["from_place"]
+        column = next((c for c, d in allowed[view].items()
+                       if c in cols and (c == place or f"({place}," in d or f"({place})" in d)), None)
         for row in rows:
             value = row[cols.index(column)] if column else None
             mapped = steps.cross(res.onto, point, value) if value else None
-            if mapped:
+            for one in (mapped if isinstance(mapped, list) else [mapped] if mapped else []):  # 표의 짝이 여럿이면 모두
                 keys.setdefault(point["to_place"], [])
-                if mapped not in keys[point["to_place"]]:
-                    keys[point["to_place"]].append(mapped)
+                if one not in keys[point["to_place"]]:
+                    keys[point["to_place"]].append(one)
         ctx["trace"].append(f"{pid} {point['kind']}: {view}.{column} → {point['to_place']} {keys.get(point['to_place'])}")
     return queried
 
@@ -604,6 +666,8 @@ def gather(res, ctx: dict, picked: dict, keys: dict, limits: dict) -> None:
         ctx["trace"].append("회원이 정해지지 않아 업무 뷰를 조회하지 않음")
         return
     queried = db_lookups(res, ctx, choice, keys) if path == "DB와 문서의 조합" else set()
+    if path == "DB와 문서의 조합":
+        queried |= value_crossings(res, ctx, choice, keys)
     if path != "DB 조회":
         walk_from_keys(res, ctx, choice, keys, limits["anchors"])
         if not ctx["chunk_seen"] and not any(e["kind"] == "graph" for e in ctx["evidence"].values()):
