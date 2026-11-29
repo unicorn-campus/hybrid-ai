@@ -1,10 +1,10 @@
 """온톨로지 인덱싱의 강사 코드: 승인된 온톨로지(Turtle)를 읽어 문서를 지식 그래프로 만드는 단계 모음.
 
-값을 코드에 박지 않음. 클래스 이름, 속성 이름, 채우는 방법, 규칙 식, 맞추기 표, 대표 이름 단계, 검사 조건은
+값을 코드에 박지 않음. 클래스 이름, 속성 이름, 채우는 방법, 규칙 식, 매핑표, 대표 이름 단계, 검사 조건은
 모두 ttl/(card.ttl, shapes/, maps/)과 schema/(approval.json, doc/{doc}/unit_text_rules.json)에서 읽음.
 
 이 파일이 맡는 일
-  Ontology            Turtle 읽기, 알려진 한계 빼기(approval.json 의 do_not_trust), 승인된 맞추기 표 줄만 쓰기
+  Ontology            Turtle 읽기, 알려진 한계 빼기(approval.json 의 do_not_trust), 승인된 매핑표 줄만 쓰기
   make_units          분할 규칙(unit_text_rules.json)으로 청크를 추출 청크로 나눔
   extract_unit        LLM 추출(Groq, neo4j-graphrag LLMEntityRelationExtractor). 형식 오류는 두 번까지 다시 부름
   process_unit        한 추출 청크에 대해 채우기 → 가지치기를 차례로 부름
@@ -41,10 +41,10 @@ from rdflib.namespace import OWL, RDF, RDFS, SKOS, XSD
 SH = Namespace("http://www.w3.org/ns/shacl#")
 CARD = Namespace("https://hanbit-card.example/ontology#")
 NON_DOC_SHAPES = {"rdb", "checks"}  # 문서 종류가 아닌 Shape 파일(RDB 조회 결과용, 검사 조건)
-LLM_FILL = "LLM 추출"  # card:fill 값 가운데 LLM 이 채우는 것. 그 밖(메타데이터, 맞추기 표)은 채우는 단계가 채움
+LLM_FILL = "LLM 추출"  # card:fill 값 가운데 LLM 이 채우는 것. 그 밖(메타데이터, 매핑표)은 채우는 단계가 채움
 XSD_TO_NEO4J = {XSD.string: "STRING", XSD.integer: "INTEGER", XSD.decimal: "FLOAT", XSD.boolean: "BOOLEAN",
                 XSD.date: "DATE", XSD.gYearMonth: "STRING"}
-FILL_PREFIX = {"메타데이터": "[메타데이터로 채움, 추출하지 않음] ", "맞추기 표": "[맞추기 표로 채움, 추출하지 않음] "}
+FILL_PREFIX = {"메타데이터": "[메타데이터로 채움, 추출하지 않음] ", "매핑표": "[매핑표로 채움, 추출하지 않음] "}
 
 
 def sha256_text(text: str) -> str:
@@ -169,7 +169,7 @@ class Ontology:
     def distrusted_names(self) -> list[str]:
         return sorted(self.graph_name(i) for i in self.distrusted)
 
-    # ---- 맞추기 표(승인된 줄만) ----
+    # ---- 매핑표(승인된 줄만) ----
     def _load_tables(self) -> tuple[dict, Counter]:
         tables, skipped = {}, Counter()
         for rel, g in self.files.items():
@@ -299,7 +299,7 @@ class Ontology:
         return unit["meta"].get(key) if key else None
 
     def table_value(self, prop: dict, unit: dict):
-        """맞추기 표로 채우는 속성: 설명이 가리키는 메타데이터 칸 값을 표에서 찾아 짝지은 값을 돌려줌."""
+        """매핑표로 채우는 속성: 설명이 가리키는 메타데이터 칸 값을 표에서 찾아 짝지은 값을 돌려줌."""
         key = self.metadata_key(prop)
         return self.tables[prop["table"]]["pairs"].get(str(unit["meta"].get(key) or "")) if key else None
 
@@ -321,7 +321,7 @@ class Ontology:
         return self.tables[prop["table"]]["pairs"]
 
     def find_table_names(self, prop: dict, text: str) -> list[str]:
-        """맞추기 표의 이름을 본문에서 찾음. '긴 이름부터'면 긴 이름을 먼저 찾고 찾은 글자 자리는 다시 쓰지 않음."""
+        """매핑표의 이름을 본문에서 찾음. '긴 이름부터'면 긴 이름을 먼저 찾고 찾은 글자 자리는 다시 쓰지 않음."""
         names = sorted(self.table_pairs(prop), key=lambda x: (-len(x), x) if prop["match_order"] == "긴 이름부터" else x)
         used = [False] * len(text)
         found = []
@@ -622,8 +622,8 @@ def fill_value(onto: Ontology, prop: dict, unit: dict):
         return onto.regex_first(prop, unit["text"])  # 규칙 식(분할 규칙의 식 포함)으로 본문에서 읽음
     if prop["fill"] == "메타데이터":
         return onto.metadata_value(prop, unit)  # 청크 메타데이터 칸이나 분할 규칙이 읽은 항목 키
-    if prop["fill"] == "맞추기 표":
-        return onto.table_value(prop, unit)  # 승인된 맞추기 표 줄에서 짝지은 값
+    if prop["fill"] == "매핑표":
+        return onto.table_value(prop, unit)  # 승인된 매핑표 줄에서 짝지은 값
     return None
 
 
@@ -646,7 +646,7 @@ def fill_unit(onto: Ontology, doc: str, unit: dict, graph: dict) -> dict:
     """2단계. LLM 추출 직후의 그래프를 채우는 방법대로 채움(가지치기 앞).
 
     ① 채우는 단계가 노드를 만드는 클래스(card:nodeMadeBy, LLM 추출을 하지 않는 문서는 모든 클래스)의 LLM 노드를 버림
-    ② 그 클래스의 노드를 메타데이터, 규칙 식, 맞추기 표로 만듦(card:onlyBodyUnits 면 본문 추출 청크에서만)
+    ② 그 클래스의 노드를 메타데이터, 규칙 식, 매핑표로 만듦(card:onlyBodyUnits 면 본문 추출 청크에서만)
     ③ LLM 이 만든 노드의 LLM 추출이 아닌 속성은 지우고 채우는 방법대로 다시 넣음
     ④ 관계: LLM 관계를 옮기거나 버리고, 채우는 관계를 더함(제공 함수)
     """

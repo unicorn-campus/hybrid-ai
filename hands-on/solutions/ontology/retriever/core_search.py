@@ -2,7 +2,7 @@
 
 값을 코드에 박지 않음. 역량 질문과 지식 경로(schema/competency_questions.md), 클래스와 관계와 연결 지점(ttl/card.ttl),
 조회 매핑(ttl/shapes/rdb.ttl 의 card:view, card:column 과 schema/rdb/rdb_mapping.json 의 세션 조건과 주의),
-맞추기 표(ttl/maps/), 알려진 한계(schema/approval.json)는 모두 파일에서 읽음.
+매핑표(ttl/maps/), 알려진 한계(schema/approval.json)는 모두 파일에서 읽음.
 Turtle 읽기는 인덱서의 core_onto.Ontology 를 그대로 씀(같은 승인본을 같은 방법으로 읽어야 이름이 맞음).
 
 이 파일이 맡는 일
@@ -110,7 +110,7 @@ RULE_FORM = re.compile(r'"(?P<prefix>[^"]*)"\s*\+\s*(?P<fn>sha256|sha1|md5)\(\w+
 def cross(onto, point: dict, value: str):
     """연결 지점의 식별 규칙(card:matchKind)대로 출발 키 값을 도착 키 값으로 바꿈. 못 바꾸면 None.
 
-    값 같음: 그대로. 변환 규칙: card:rule 의 식(접두어 + 해시 앞 n자리). 맞추기 표: 출발 클래스의 대표 이름 단계를
+    값 같음: 그대로. 변환 규칙: card:rule 의 식(접두어 + 해시 앞 n자리). 매핑표: 출발 클래스의 대표 이름 단계를
     적용한 뒤 승인된 표 줄에서 글자 전체가 같은 값만.
     """
     if point["kind"] == "값 같음":
@@ -121,7 +121,7 @@ def cross(onto, point: dict, value: str):
             return None
         digest = hashlib.new(m.group("fn"), value.encode("utf-8")).hexdigest()
         return m.group("prefix") + digest[: int(m.group("n"))]
-    if point["kind"] == "맞추기 표":
+    if point["kind"] == "매핑표":
         label = class_of_property(onto, point["from_place"])
         _, steps = onto.name_rule(label) if label else (None, [])
         from core_onto import apply_name_steps  # 인덱서와 같은 대표 이름 단계

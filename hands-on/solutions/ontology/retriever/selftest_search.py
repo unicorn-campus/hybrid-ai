@@ -42,7 +42,7 @@ def outputs(mod, onto, paths) -> dict:
     out["crossing_points"] = {cq: mod.crossing_points(onto, cq) for cq in paths}
     points = {p["id"]: p for ps in out["crossing_points"].values() for p in ps}
     samples = {"값 같음": ["D2-C012"], "변환 규칙": ["M-1042", "M-3001", "M-5001"],
-               "맞추기 표": ["한빛 모아생활 카드", "한빛 가족돌봄", "없는 카드"]}
+               "매핑표": ["한빛 모아생활 카드", "한빛 가족돌봄", "없는 카드"]}
     out["cross"] = {pid: [mod.cross(onto, p, v) for v in samples[p["kind"]]] for pid, p in points.items()}
     rdb_classes = sorted({c for ch in choices.values() for c in ch["classes"]})
     out["allowed_columns"] = {cq: mod.allowed_columns(onto, ch["classes"]) for cq, ch in choices.items()}
@@ -88,8 +88,8 @@ def main() -> int:
           choices["CQ-16"]["points"] == ["CP-01"] and choices["CQ-17"]["points"] == ["CP-02"]
           and choices["CQ-18"]["points"] == ["CP-03"])
     kinds = {p["id"]: p["kind"] for ps in teacher["crossing_points"].values() for p in ps}
-    check("연결 지점 다섯 개와 식별 규칙", kinds == {"CP-01": "값 같음", "CP-02": "맞추기 표", "CP-03": "변환 규칙",
-                                         "CP-04": "값 같음", "CP-05": "맞추기 표"}, str(kinds))
+    check("연결 지점 다섯 개와 식별 규칙", kinds == {"CP-01": "값 같음", "CP-02": "매핑표", "CP-03": "변환 규칙",
+                                         "CP-04": "값 같음", "CP-05": "매핑표"}, str(kinds))
 
     print("── 2. 연결 지점 변환")
     expect = "m_" + hashlib.sha256(b"M-1042").hexdigest()[:16]

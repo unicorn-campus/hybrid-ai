@@ -547,7 +547,7 @@ def count_by(items, key) -> dict:
 
 
 def fill_rates(onto, results: list[dict]) -> dict:
-    """채움 비율: 남은 노드마다, LLM 추출이 아닌 값 속성(메타데이터, 규칙 식, 맞추기 표)이 채워졌는지를 클래스.속성별로 셈."""
+    """채움 비율: 남은 노드마다, LLM 추출이 아닌 값 속성(메타데이터, 규칙 식, 매핑표)이 채워졌는지를 클래스.속성별로 셈."""
     rates: dict[str, list[int]] = {}
     for result in results:
         shapes = {s["label"]: s for s in onto.shapes(result["doc"])}
@@ -579,7 +579,7 @@ def run(args) -> None:
     onto = core_onto.Ontology(TTL_DIR, SCHEMA_DIR)
     log(f"온톨로지: 문서 종류 {onto.docs()}, 승인본 버전 {onto.approval.get('ontology', {}).get('version')}, "
         f"믿지 말 것(그래프에 넣지 않음) {onto.distrusted_names()}")
-    log(f"      맞추기 표(승인된 줄만): " + ", ".join(f"{k.split('#')[-1]} {len(v['pairs'])}줄" for k, v in onto.tables.items())
+    log(f"      매핑표(승인된 줄만): " + ", ".join(f"{k.split('#')[-1]} {len(v['pairs'])}줄" for k, v in onto.tables.items())
         + f", 승인 안 된 줄 {sum(onto.table_rows_skipped.values())}줄 뺌")
 
     # ② 공통 단계(앞부분)

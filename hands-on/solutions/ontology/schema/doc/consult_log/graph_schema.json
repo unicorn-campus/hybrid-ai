@@ -46,12 +46,12 @@
         {
           "name": "product_id",
           "type": "STRING",
-          "description": "[맞추기 표로 채움, 추출하지 않음] 상품 키. 카드상품 키(D2-Cnnn). RDB 상품 조회에 쓰는 값"
+          "description": "[매핑표로 채움, 추출하지 않음] 상품 키. 카드상품 키(D2-Cnnn). RDB 상품 조회에 쓰는 값"
         },
         {
           "name": "product_name",
           "type": "STRING",
-          "description": "[맞추기 표로 채움, 추출하지 않음] 상품 이름. 카드상품 이름(예: 한빛 살림시간)"
+          "description": "[매핑표로 채움, 추출하지 않음] 상품 이름. 카드상품 이름(예: 한빛 살림시간)"
         }
       ],
       "additional_properties": false
@@ -95,7 +95,7 @@
         {
           "name": "customer_segment",
           "type": "STRING",
-          "description": "[맞추기 표로 채움, 추출하지 않음] 고객군. 상담 파일 이름에서 맞추기 표로 읽은 고객군 이름(card:CustomerSegmentScheme 의 skos:prefLabel)"
+          "description": "[매핑표로 채움, 추출하지 않음] 고객군. 상담 파일 이름에서 매핑표로 읽은 고객군 이름(card:CustomerSegmentScheme 의 skos:prefLabel)"
         }
       ],
       "additional_properties": false
@@ -200,7 +200,7 @@
     },
     {
       "label": "MENTIONS_PRODUCT",
-      "description": "[맞추기 표로 채움, 추출하지 않음] 말한 카드상품. 상담에서 이름으로 말한 카드상품. 후보 DISCUSSES_CARD, INVOLVES_CARD, MENTIONS_CARD, REFERS_TO(카드로 쓰인 것만), TARGETS_CARD 를 합침"
+      "description": "[매핑표로 채움, 추출하지 않음] 말한 카드상품. 상담에서 이름으로 말한 카드상품. 후보 DISCUSSES_CARD, INVOLVES_CARD, MENTIONS_CARD, REFERS_TO(카드로 쓰인 것만), TARGETS_CARD 를 합침"
     },
     {
       "label": "MENTIONS_USAGE",

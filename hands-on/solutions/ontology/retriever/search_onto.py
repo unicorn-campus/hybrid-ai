@@ -12,7 +12,7 @@
 
 판단을 맡는 쪽
   LLM(Groq gpt-oss-120b)  R1 역량 질문 고르기, DB 경로의 조회문 쓰기, R5 답 쓰기(질문 하나에 2 ~ 4번)
-  온톨로지(Turtle)        클래스, 관계, 연결 지점, 조회 매핑, 맞추기 표, 알려진 한계(코드에 값을 박지 않음)
+  온톨로지(Turtle)        클래스, 관계, 연결 지점, 조회 매핑, 매핑표, 알려진 한계(코드에 값을 박지 않음)
   규칙기반 코드           키 바꾸기, 그래프 걷기, 조회문 걸러 내기, 읽기 전용 실행, 인용과 숫자 확인
 
 실행(이 폴더에서, 상위 ontology 폴더의 .venv 를 켠 뒤):
@@ -302,7 +302,7 @@ def add_chunks(res, ctx: dict, chunk_ids: list[str]) -> None:
     texts, keys = core.read_texts(res, ctx, chunk_ids), core.chunk_keys(res, res.onto, chunk_ids)
     for cid in chunk_ids:
         meta = ctx["meta"].get(cid, {})
-        # 맞추기 표에 원천 값이 있으면 짝지은 값을 키로 붙임(예: 상담 파일 이름 → 고객군)
+        # 매핑표에 원천 값이 있으면 짝지은 값을 키로 붙임(예: 상담 파일 이름 → 고객군)
         extra = [f"{table_label(res, iri, t)}: {t['pairs'][meta['source']]}"
                  for iri, t in res.onto.tables.items() if meta.get("source") in t["pairs"]]
         add_evidence(ctx, "chunk", f"청크 {meta.get('chroma_id', cid)} ({meta.get('source', '')})", texts[cid],
@@ -356,7 +356,7 @@ def route(res, ctx: dict) -> dict:
 # R2 키 만들기: 세션 키와 질문 속 이름을 연결 지점으로 문서 쪽 키로
 # ---------------------------------------------------------------------------
 def names_in_text(names: list[str], text: str) -> list[str]:
-    """맞추기 표의 이름을 글에서 찾음(긴 이름부터, 찾은 글자 자리는 다시 쓰지 않음)."""
+    """매핑표의 이름을 글에서 찾음(긴 이름부터, 찾은 글자 자리는 다시 쓰지 않음)."""
     used, found = [False] * len(text), []
     for name in sorted(names, key=len, reverse=True):
         for m in re.finditer(re.escape(name), text):
@@ -367,11 +367,11 @@ def names_in_text(names: list[str], text: str) -> list[str]:
 
 
 def make_keys(res, ctx: dict) -> dict:
-    """문서 쪽 키 {그래프 속성: [값]}. 세션 회원 키는 변환 규칙, 질문 속 카드 이름은 맞추기 표 연결 지점으로 바꿈."""
+    """문서 쪽 키 {그래프 속성: [값]}. 세션 회원 키는 변환 규칙, 질문 속 카드 이름은 매핑표 연결 지점으로 바꿈."""
     keys = {}
     session_keys = {prop: ctx["member_id"] for prop in session_props(res)} if ctx["member_id"] else {}
     for point in res.points.values():
-        if point["kind"] == "맞추기 표" and point["table"]:
+        if point["kind"] == "매핑표" and point["table"]:
             for name in names_in_text(list(res.onto.tables[point["table"]]["pairs"]), ctx["clean_question"]):
                 value = steps.cross(res.onto, point, name)
                 if value:
@@ -482,7 +482,7 @@ def session_props(res) -> set:
 
 
 def table_label(res, iri: str, table: dict) -> str:
-    """맞추기 표의 이름(maps/*.ttl 의 rdfs:label)."""
+    """매핑표의 이름(maps/*.ttl 의 rdfs:label)."""
     from rdflib import URIRef
     from rdflib.namespace import RDFS
     return str(res.onto.files[table["file"]].value(URIRef(iri), RDFS.label) or iri.split("#")[-1])
@@ -518,7 +518,7 @@ def db_rows(res, ctx: dict, sql: str, title: str) -> tuple[list, list] | None:
 def is_value_point(res, point: dict) -> bool:
     """RDB 에서 출발하되 키가 아닌 값(예: CP-05 업종 코드)으로 건너는 연결 지점인가. 이런 자리는 행을 모두 넘기지 않고
     질문이 고른 값만 넘김(CP-05 시험에서 보탬)."""
-    if not point["from_source"].startswith("RDB") or point["kind"] != "맞추기 표":
+    if not point["from_source"].startswith("RDB") or point["kind"] != "매핑표":
         return False
     label = steps.class_of_property(res.onto, point["from_place"])
     return bool(label) and point["from_place"] not in class_keys(res, label)
@@ -526,7 +526,7 @@ def is_value_point(res, point: dict) -> bool:
 
 def value_crossings(res, ctx: dict, choice: dict, keys: dict) -> set:
     """값으로 건너는 연결 지점: 그 값이 든 뷰만 보여 주고 LLM 조회문으로 질문이 고른 값(예: 가장 많이 쓴 업종)을 읽은 뒤,
-    그 값만 맞추기 표로 도착 키로 바꿈."""
+    그 값만 매핑표로 도착 키로 바꿈."""
     queried = set()
     for pid in choice["points"]:
         point = res.points[pid]
@@ -878,7 +878,7 @@ def expected_cq(item: dict) -> list[str]:
 
 def run_eval(res, split: str, run_id: str, only: list[str] | None) -> None:
     out_dir = DATA_DIR / "eval" / run_id
-    tables = [res.onto.tables[p["table"]]["pairs"] for p in res.points.values() if p["kind"] == "맞추기 표"]
+    tables = [res.onto.tables[p["table"]]["pairs"] for p in res.points.values() if p["kind"] == "매핑표"]
     names = list(max(tables, key=len))  # 카드 이름 표(평가 판정에서 카드 이름을 핵심 사실로 셀 때 씀)
     for item in eval_items(split):
         if only and item["id"] not in only:

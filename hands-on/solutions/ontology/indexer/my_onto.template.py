@@ -55,7 +55,7 @@ def build_doc_schema(onto, doc: str) -> dict:
 def fill_value(onto, prop: dict, unit: dict):
     """채우는 방법대로 값 하나를 구함. LLM 추출 속성이면 None(LLM 이 이미 채웠음)."""
     # 빈칸 3: 채우는 방법에 따라 갈라짐. 규칙 식이 있는 메타데이터 → 본문에서 식으로, 메타데이터 → 청크 메타데이터,
-    #         맞추기 표 → 승인된 표 줄에서 짝지은 값
+    #         매핑표 → 승인된 표 줄에서 짝지은 값
     raise NotImplementedError("빈칸 3을 채울 것")
     return None
 

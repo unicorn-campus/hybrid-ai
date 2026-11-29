@@ -2,11 +2,11 @@
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
 
-# CP-02 카드 상품 이름 맞추기 표. 근거: 혜택 안내서 청크 메타데이터에서 card_name 과 card_id 가 같은 청크에 함께 있음
+# CP-02 카드 상품 이름 매핑표. 근거: 혜택 안내서 청크 메타데이터에서 card_name 과 card_id 가 같은 청크에 함께 있음
 # 이름은 카드상품 대표 이름 규칙으로 고른 꼴. 전체 일치만 씀(MQ-03). 버전 2에서 근거가 확인된 64행을 approved 로 올림(MQ-03 결정과 RDB 상품 표 대조)
 
 card:CardNameTable a card:MatchTable ;
-    rdfs:label "카드 상품 이름 맞추기 표"@ko ;
+    rdfs:label "카드 상품 이름 매핑표"@ko ;
     rdfs:comment "상담 본문에서 뽑은 카드 이름을 상품 키로 바꾸는 표. 이름 하나에 상품 키 하나"@ko ;
     card:row card:cardname_D2_C039 ,
         card:cardname_D2_C040 ,

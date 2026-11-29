@@ -7,7 +7,7 @@
 onto 는 인덱서의 core_onto.Ontology(승인본 Turtle 을 읽은 것)임.
   onto.onto            card.ttl 그래프(rdflib)          onto.files["shapes/rdb.ttl"]  RDB 조회 매핑 Shape
   onto.graph_name(iri) 그래프에서 쓰는 이름(card:graphName)   onto.label(iri)  한국어 이름(rdfs:label)
-  onto.tables          승인된 맞추기 표 {표 IRI: {"pairs": {문서 값: 짝지은 값}}}
+  onto.tables          승인된 매핑표 {표 IRI: {"pairs": {문서 값: 짝지은 값}}}
   onto.distrusted      알려진 한계로 믿지 않는 IRI 모음   onto.approval  schema/approval.json
 """
 
@@ -52,7 +52,7 @@ def crossing_points(onto, cq: str) -> list[dict]:
     for cp in g.subjects(RDF.type, card(onto, "CrossingPoint")):
         if Literal(cq) not in set(g.objects(cp, card(onto, "competencyQuestion"))):
             continue
-        # 빈칸 3: 연결 지점의 식별 규칙. Turtle 에서 규칙의 종류(값 같음, 변환 규칙, 맞추기 표)를 읽어 kind 에 받음
+        # 빈칸 3: 연결 지점의 식별 규칙. Turtle 에서 규칙의 종류(값 같음, 변환 규칙, 매핑표)를 읽어 kind 에 받음
         #         이 값에 따라 한 원천의 키를 다른 원천의 키로 바꾸는 방법이 달라짐(아래 cross)
         raise NotImplementedError("빈칸 3을 채울 것")  # kind = ...
         table = g.value(cp, card(onto, "matchTable"))
@@ -78,7 +78,7 @@ def cross(onto, point: dict, value: str):
             return None
         # 빈칸 4: 식에서 읽은 해시 함수로 키를 해시하고 앞 n자리에 접두어를 붙임(예: 회원 키 → 상담 쪽 회원 표시)
         raise NotImplementedError("빈칸 4를 채울 것")  # m.group("fn"), m.group("prefix"), m.group("n")
-    if point["kind"] == "맞추기 표":
+    if point["kind"] == "매핑표":
         label = class_of_property(onto, point["from_place"])
         _, steps = onto.name_rule(label) if label else (None, [])
         # 빈칸 5: 출발 클래스의 대표 이름 단계(표 찾기 단계는 빼고)로 이름을 고른 뒤, 승인된 표 줄에서 글자 전체가 같은 값만

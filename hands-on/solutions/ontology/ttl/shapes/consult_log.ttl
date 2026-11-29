@@ -5,9 +5,9 @@
 
 # 문서 Shape: 상담 기록(consult_log). Step 6.4
 # 본문에 없고 메타데이터에만 있는 값: 회원 표시(member_pseudo_id), 상담 번호와 날짜와 채널(record_id, consult_date, channel),
-# 파일 이름의 고객군(source). 회원 표시와 상담 번호는 메타데이터로, 고객군은 파일 이름을 맞추기 표(maps/segment.ttl)로 채움.
+# 파일 이름의 고객군(source). 회원 표시와 상담 번호는 메타데이터로, 고객군은 파일 이름을 매핑표(maps/segment.ttl)로 채움.
 # 되돌아가기 3번: 상담 주제는 머리줄에서, 앞 상담 번호는 번호 꼴에서 규칙으로 읽고, 상담이 말한 카드상품은
-# 카드 이름 맞추기 표(maps/card_name.ttl)의 이름을 본문에서 긴 이름부터 찾아 채움. LLM 은 요청, 불만, 제안, 피해 달라는 안내,
+# 카드 이름 매핑표(maps/card_name.ttl)의 이름을 본문에서 긴 이름부터 찾아 채움. LLM 은 요청, 불만, 제안, 피해 달라는 안내,
 # 알려 준 사용액만 뽑음. 속성이 모두 LLM 추출이 아닌 클래스(상담, 회원, 카드상품, 상담 주제)는 채우는 단계가 노드를 만듦.
 # sh:description 은 LLM 이 그대로 읽는 지시임. 값이 없으면 속성을 내지 않게 적음(null 을 내면 응답 전체가 거부됨).
 
@@ -22,7 +22,7 @@ card:consult_log_ConsultationShape a sh:NodeShape ;
         [ sh:path card:channel ; sh:datatype xsd:string ; sh:order 2 ;
             card:fill "메타데이터" ; card:fillNote "청크 메타데이터 channel" ] ,
         [ sh:path card:customerSegment ; sh:datatype xsd:string ; sh:order 3 ;
-            card:fill "맞추기 표" ; card:fillNote "청크 메타데이터 source(파일 이름)를 maps/segment.ttl 로 고객군 이름에 짝지음" ;
+            card:fill "매핑표" ; card:fillNote "청크 메타데이터 source(파일 이름)를 maps/segment.ttl 로 고객군 이름에 짝지음" ;
             card:fillTable card:SegmentTable ] ,
         [ sh:path card:aboutMember ; sh:class card:Member ; sh:order 4 ;
             card:fill "메타데이터" ; card:fillNote "같은 청크의 member_pseudo_id 를 가진 회원 노드로 이음" ] ,
@@ -41,7 +41,7 @@ card:consult_log_ConsultationShape a sh:NodeShape ;
         [ sh:path card:hasTopic ; sh:class card:Topic ; sh:order 10 ;
             card:fill "메타데이터" ; card:fillNote "같은 추출 청크의 상담 주제 머리줄에서 만든 상담 주제 노드로 이음" ] ,
         [ sh:path card:mentionsProduct ; sh:class card:CardProduct ; sh:order 11 ;
-            card:fill "맞추기 표" ; card:fillNote "maps/card_name.ttl 의 카드 이름을 본문에서 긴 이름부터 찾아 찾은 카드상품마다 이음" ;
+            card:fill "매핑표" ; card:fillNote "maps/card_name.ttl 의 카드 이름을 본문에서 긴 이름부터 찾아 찾은 카드상품마다 이음" ;
             card:fillTable card:CardNameTable ; card:matchOrder "긴 이름부터" ] ,
         [ sh:path card:mentionsUsage ; sh:class card:StatedUsage ; sh:order 12 ; card:fill "LLM 추출" ;
             sh:description "상담사가 알려 준 한 달의 사용액마다 하나씩 이음" ] .
@@ -101,10 +101,10 @@ card:consult_log_CardProductShape a sh:NodeShape ;
     card:nodeMadeBy "채우는 단계" ;
     sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
     sh:property [ sh:path card:productId ; sh:datatype xsd:string ; sh:order 0 ; card:keyOrder 0 ;
-            card:fill "맞추기 표" ; card:fillNote "maps/card_name.ttl 에서 찾은 이름에 짝지어진 상품 키" ;
+            card:fill "매핑표" ; card:fillNote "maps/card_name.ttl 에서 찾은 이름에 짝지어진 상품 키" ;
             card:fillTable card:CardNameTable ; card:matchOrder "긴 이름부터" ] ,
         [ sh:path card:productName ; sh:datatype xsd:string ; sh:order 1 ;
-            card:fill "맞추기 표" ; card:fillNote "maps/card_name.ttl 의 카드 이름을 본문에서 긴 이름부터 찾아 찾은 이름을 그대로 씀(찾은 글자는 다시 쓰지 않음)" ;
+            card:fill "매핑표" ; card:fillNote "maps/card_name.ttl 의 카드 이름을 본문에서 긴 이름부터 찾아 찾은 이름을 그대로 씀(찾은 글자는 다시 쓰지 않음)" ;
             card:fillTable card:CardNameTable ; card:matchOrder "긴 이름부터" ;
             card:fillRegexBasis "설계용 상담 23건 모두에서 이름이 하나 이상 찾아지고 2건은 이름이 둘. 짧은 이름이 긴 이름 안에 들어 있어 잘못 걸리는 경우 0건(되돌아가기 3번에서 확인)" ] .
 
