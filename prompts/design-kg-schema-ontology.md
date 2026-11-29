@@ -14,7 +14,6 @@
 [입력]  
 - 출력 기준 폴더: `{base_dir}`  
 - 온톨로지 승인본 폴더: `{onto_dir}`  
-- 평가셋 저장 폴더: `{eval_dir}`(예: 프로젝트 루트 기준 `hands-on/solutions/ontology/`)  
 - RDB 연결: `{rdb_connection}`. DB 종류, 호스트, 포트, DB 이름  
 - 구조 조사 계정: `{rdb_survey_account}`. 원본 테이블과 제약을 읽을 수 있는 계정. 없으면 ‘없음’(뷰만 허용된 경우)  
 - 앱 조회 계정: `{rdb_app_account}`. 앱이 실제로 쓰는 조회 계정.  
@@ -292,7 +291,7 @@ DB 문항의 정답에는 조회 조건(회원, 기준일 등)을 함께 적음.
 답에 필요한 정보 묶음, 범위 밖으로 뺀 항목과 이유, 가이드 6절 점검 결과를 담음.  
 실제 응답 가능 여부는 Phase 8에서 별도 표본으로 검증.  
 
-- 출력파일: `eval-set-design.json`(확정 문항과 보류 목록 구분), `eval-set-test.json`, `competency_questions.md`,  
+- 출력파일: `eval/eval-set-design.json`(확정 문항과 보류 목록 구분), `eval/eval-set-test.json`, `competency_questions.md`,  
   `crossing_points.json`, `manager_questions.md`(발생 시), `split_eval.py`, `verify_evidence.py`  
 
 ## Phase 3 RDB 구조 판정과 읽기 전용 조회 매핑 설계 `[승인]`
@@ -948,7 +947,8 @@ RDB 행은 원본 DB에 그대로 두며 그래프 노드와 관계로 복제하
 [출력]  
 - 입력 고정본: `{base_dir}/input/structure.json`, `rdb_samples.json`, 원본 청크 사본(`chunks_snapshot.json`),  
   `sources.json`  
-- 평가셋: 설계용 보완본 `{eval_dir}/eval-set-design.json`, 시험용 `{eval_dir}/eval-set-test.json`  
+- 평가셋: 설계용 보완본 `{base_dir}/eval/eval-set-design.json`, 시험용 `{base_dir}/eval/eval-set-test.json`.  
+  역량 질문과 같은 Phase 2에서 만들므로 `competency_questions.md`와 같은 출력 기준 폴더 아래에 둠  
 - 역량 질문과 결정: `{base_dir}/competency_questions.md`, `crossing_points.json`, `decisions.json`  
 - 검토 파일: `{base_dir}/review/step{Phase 번호}.md`, `step8-criteria.md`, `schema_preview.html`  
 - 관리자 확인 질문(발생 시): `{base_dir}/manager_questions.md`  
