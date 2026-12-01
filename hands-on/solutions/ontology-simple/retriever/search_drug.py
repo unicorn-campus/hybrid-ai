@@ -56,7 +56,8 @@ class Tools:
         self.embedder = CohereEmbeddings(model=EMBED_MODEL, cohere_api_key=secret("COHERE_API_KEY"), max_retries=3)
         self.calls, self.trace = 0, []
         self.groups = ot.code_list(self.onto, ot.read_classes(self.onto)["EfficacyGroup"]["code_list"])
-        self.ing_rows = ot.approved_rows(self.onto, ot.DRUG.IngredientNameTable)
+        self.cp = {n: ot.crossing(self.onto, n) for n in ("CP-02", "CP-05", "CP-06")}  # 연결 지점: 쓸 표와 규칙을 명세에서 읽음
+        self.ing_rows = ot.approved_rows(self.onto, self.cp["CP-02"]["matchTable"])  # CP-02 가 가리키는 성분 매핑표
         self.person_rows = ot.label_rows(self.onto, ot.DRUG.PersonScheme)  # 동의어: 사람 개념의 이름들
         self.group_rows = ot.label_rows(self.onto, ot.DRUG.EfficacyGroupScheme)  # 동의어: 효능군의 다른 이름
         self.expand = True  # False 면 동의어와 상위 개념으로 넓히지 않음(--no-expand, 온톨로지 적용 전과 견줄 때)
@@ -103,7 +104,11 @@ class Tools:
 
     def classes_to_ingredients(self, cls: str) -> list[str]:
         """상위 개념(skos:broader): 약효 분류와 그 하위 개념을 모두 펼친 이름. 예) 소염진통제 -> 비스테로이드성 소염진통제, 이부프로펜."""
-        return ot.narrower_labels(self.onto, cls) if self.expand else []
+        cp = self.cp["CP-06"]  # CP-06: 약효 분류 코드 목록과 상위 개념으로 건넘
+        if not self.expand or cp["linkStatus"] != "승인":
+            return []
+        names = {n for n, _ in ot.label_rows(self.onto, cp["matchTable"])}  # CP-06 이 가리키는 코드 목록의 이름만
+        return [n for n in ot.narrower_labels(self.onto, cls) if n in names]
 
     def group_items(self, group: str) -> list[str]:
         """효능군 노드에 IN_GROUP 으로 이어진 품목(CP-03)."""
@@ -274,8 +279,10 @@ def make_answer(question: str, p: dict, ev: dict, found: list, t: Tools) -> str:
     user = ("근거:\n" + "\n".join(parts) + f"\n\n질문: {question}\n\n한국어 존댓말로 간결하게 답해라. 답 후보 품목이 있으면 모두 제품명으로 먼저 나열하고 이유를 덧붙여라. 품목이 아닌 금지 낱말은 마지막에 따로 적어라. 문서에서 가져온 내용에는 [청크ID]를 붙여라.")
     answer = t.ask(system, user).strip()
     expired_items = [f"{s} {info[s][0]}({info[s][1]})" for s in info if info[s][1] != "정상"]
-    if expired_items:  # CP-05: 목록이 가리키는 코드는 허가가 끝났고, 현행 품목과 잇는 자료가 원천에 없음
-        answer += "\n※ 허가 취하(폐업) 품목 기준 정보: " + ", ".join(expired_items) + ". 현행 품목과 잇는 자료가 없어 현행 제품의 정보가 아닐 수 있음."
+    cp = t.cp["CP-05"]  # CP-05: 목록 품목과 현행 품목. 연결 상태가 끊김이면 그 사유를 답에 밝힘
+    if expired_items and cp["linkStatus"] == "끊김":
+        answer += ("\n※ 허가 취하(폐업) 품목 기준 정보: " + ", ".join(expired_items) + ". 현행 제품의 정보가 아닐 수 있음"
+                   f"(연결 지점 CP-05 「{cp['label']}」 끊김: {cp['lookupOrder']})")
     return answer + "\n" + DISCLAIMER
 
 

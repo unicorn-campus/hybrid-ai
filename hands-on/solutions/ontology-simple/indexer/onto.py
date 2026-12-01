@@ -207,3 +207,13 @@ def narrower_labels(onto: Onto, pref: str) -> list[str]:
             seen.append(c)
             stack += list(onto.drug.subjects(SKOS.broader, c))
     return [str(_one(onto.drug, c, SKOS.prefLabel)) for c in seen]
+
+
+def crossing(onto: Onto, cp_id: str) -> dict:
+    """연결 지점(drug:CrossingPoint) 하나의 주석 속성을 {낱말 이름: 값} 으로 읽음. 예) crossing(onto, "CP-02")["matchTable"]."""
+    cp = DRUG[cp_id]
+    out = {"label": str(_one(onto.drug, cp, RDFS.label))}
+    for p, o in onto.drug.predicate_objects(cp):
+        if str(p).startswith(str(DRUG)):
+            out[str(p)[len(str(DRUG)):]] = o if isinstance(o, URIRef) else str(o)
+    return out
