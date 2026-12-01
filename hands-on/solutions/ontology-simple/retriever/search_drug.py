@@ -57,7 +57,8 @@ class Tools:
         self.calls, self.trace = 0, []
         self.groups = ot.code_list(self.onto, ot.read_classes(self.onto)["EfficacyGroup"]["code_list"])
         self.cp = {n: ot.crossing(self.onto, n) for n in ("CP-02", "CP-05", "CP-06")}  # 연결 지점: 쓸 표와 규칙을 명세에서 읽음
-        self.ing_rows = ot.approved_rows(self.onto, self.cp["CP-02"]["matchTable"])  # CP-02 가 가리키는 성분 매핑표
+        cp2 = self.cp["CP-02"]  # CP-02 가 가리키는 성분 매핑표. 연결 상태가 승인이 아니면 표를 쓰지 않고 이름 그대로 찾음
+        self.ing_rows = ot.approved_rows(self.onto, cp2["matchTable"]) if cp2["linkStatus"] == "승인" else []
         self.person_rows = ot.label_rows(self.onto, ot.DRUG.PersonScheme)  # 동의어: 사람 개념의 이름들
         self.group_rows = ot.label_rows(self.onto, ot.DRUG.EfficacyGroupScheme)  # 동의어: 효능군의 다른 이름
         self.expand = True  # False 면 동의어와 상위 개념으로 넓히지 않음(--no-expand, 온톨로지 적용 전과 견줄 때)
@@ -109,6 +110,12 @@ class Tools:
             return []
         names = {n for n, _ in ot.label_rows(self.onto, cp["matchTable"])}  # CP-06 이 가리키는 코드 목록의 이름만
         return [n for n in ot.narrower_labels(self.onto, cls) if n in names]
+
+    def items_by_names(self, cp_id: str, label: str, names: list[str]) -> list[str]:
+        """연결 지점의 도착 자리(toPlace, 'RDB 표.칸')에서 이름 가운데 하나를 가진 품목(item_seq)을 읽음."""
+        table, col = ot.place(self.onto, self.cp[cp_id]["toPlace"]).split(".")
+        q = psycopg.sql.SQL("SELECT DISTINCT item_seq FROM {} WHERE {} = ANY(%s) ORDER BY item_seq").format(psycopg.sql.Identifier(table), psycopg.sql.Identifier(col))
+        return [r[0] for r in self.sql(label, q, (names,))]
 
     def group_items(self, group: str) -> list[str]:
         """효능군 노드에 IN_GROUP 으로 이어진 품목(CP-03)."""
@@ -169,27 +176,26 @@ def find_item(name: str, tools: Tools) -> list[tuple[str, str]]:
 def by_ingredient(p: dict, item: str | None, t: Tools) -> dict:
     """CQ-01. 성분 표기 변형을 모아 RDB ingredient 에서 품목을 읽음(DB 조회)."""
     names = t.variants(p["ingredient_name"])
-    rows = t.sql(f"성분 표기 {names} 를 가진 품목", "SELECT DISTINCT item_seq FROM ingredient WHERE ingredient_name = ANY(%s) ORDER BY item_seq", (names,))
-    return {"items": [r[0] for r in rows], "facts": [f"성분 표기 변형(성분 매핑표): {', '.join(names)}"]}
+    items = t.items_by_names("CP-02", f"성분 표기 {names} 를 가진 품목", names)  # CP-02 의 도착 자리(RDB 성분 칸)
+    return {"items": items, "facts": [f"성분 표기 변형(성분 매핑표): {', '.join(names)}"]}
 
 
 def avoid_with(p: dict, item: str | None, t: Tools) -> dict:
     """CQ-02. 품목의 금지 낱말을 읽고, 성분(CP-02)과 효능군(CP-04, CP-03)으로 다른 품목을 찾음(DB와 문서의 조합)."""
     if not item:
         return {"items": [], "facts": ["품목을 찾지 못함"]}
+    ing, cls = (ot.place(t.onto, t.cp[n]["fromPlace"]) for n in ("CP-02", "CP-06"))  # 연결 지점의 출발 자리(그래프 속성 이름)
     words = t.cypher("품목의 AVOID_WITH 낱말", "MATCH (:Product {item_seq: $s})-[:AVOID_WITH]->(a) OPTIONAL MATCH (a)-[:REFERS_TO_GROUP]->(g) "
-                     "RETURN a.target_name AS word, a.mentions_ingredient AS ing, a.mentions_class AS cls, g.group_name AS grp, "
+                     f"RETURN a.target_name AS word, a.`{ing}` AS ing, a.`{cls}` AS cls, g.group_name AS grp, "
                      "[(a)-[:FROM_CHUNK]->(c) WHERE c.item_seq = $s | c.chunk_id] AS chunks", s=item)
     reasons: dict[str, list] = {}
     for w in words:
-        if w["ing"]:
-            rows = t.sql(f"성분 {w['ing']} 의 품목", "SELECT DISTINCT item_seq FROM ingredient WHERE ingredient_name = ANY(%s)", (t.variants(w["ing"]),))
-            for (s,) in rows:
+        if w["ing"]:  # CP-02: 대표 성분명을 표기 변형으로 넓혀 도착 자리(RDB 성분 칸)에서 찾음
+            for s in t.items_by_names("CP-02", f"성분 {w['ing']} 의 품목", t.variants(w["ing"])):
                 reasons.setdefault(s, []).append(f"금지 낱말 '{w['word']}' (성분 {w['ing']})")
-        if w["cls"]:  # 상위 개념: 약효 분류를 하위 개념까지 펼쳐 성분을 모음
+        if w["cls"]:  # CP-06 상위 개념: 약효 분류를 하위 개념까지 펼쳐 성분을 모음
             names = sorted({v for n in t.classes_to_ingredients(w["cls"]) for v in t.variants(n)})
-            rows = t.sql(f"약효 분류 {w['cls']} 의 하위 성분 {names} 의 품목", "SELECT DISTINCT item_seq FROM ingredient WHERE ingredient_name = ANY(%s)", (names,))
-            for (s,) in rows:
+            for s in t.items_by_names("CP-06", f"약효 분류 {w['cls']} 의 하위 성분 {names} 의 품목", names):
                 reasons.setdefault(s, []).append(f"금지 낱말 '{w['word']}' (약효 분류 {w['cls']})")
         if w["grp"]:
             for s in t.group_items(w["grp"]):

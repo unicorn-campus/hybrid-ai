@@ -210,10 +210,16 @@ def narrower_labels(onto: Onto, pref: str) -> list[str]:
 
 
 def crossing(onto: Onto, cp_id: str) -> dict:
-    """연결 지점(drug:CrossingPoint) 하나의 주석 속성을 {낱말 이름: 값} 으로 읽음. 예) crossing(onto, "CP-02")["matchTable"]."""
+    """연결 지점(drug:CrossingPoint) 하나의 주석 속성을 {낱말 이름: 값} 으로 읽음. 값이 여럿이면 목록. 예) crossing(onto, "CP-02")["matchTable"]."""
     cp = DRUG[cp_id]
     out = {"label": str(_one(onto.drug, cp, RDFS.label))}
-    for p, o in onto.drug.predicate_objects(cp):
+    for p in sorted(set(onto.drug.predicates(cp))):
         if str(p).startswith(str(DRUG)):
-            out[str(p)[len(str(DRUG)):]] = o if isinstance(o, URIRef) else str(o)
+            vals = sorted(o if isinstance(o, URIRef) else str(o) for o in onto.drug.objects(cp, p))
+            out[str(p)[len(str(DRUG)):]] = vals[0] if len(vals) == 1 else vals  # 예) competencyQuestion ["CQ-01", "CQ-02"]
     return out
+
+
+def place(onto: Onto, value) -> str:
+    """연결 지점의 자리(fromPlace, toPlace)를 실제 이름으로 바꿈. 속성이면 그래프 이름(drug:graphName), 글자면 '표.칸' 그대로."""
+    return graph_name(onto, value) if isinstance(value, URIRef) else str(value)
