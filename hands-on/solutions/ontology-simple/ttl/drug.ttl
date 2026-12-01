@@ -28,8 +28,8 @@ drug:inGraph a owl:AnnotationProperty ; rdfs:label "그래프에 둠"@ko ;
     rdfs:comment "true 면 인덱서가 그래프에 노드나 관계로 만듦. false 면 RDB 에만 있고 검색기가 키로 조회함"@ko .
 drug:competencyQuestion a owl:AnnotationProperty ; rdfs:label "답하는 역량 질문"@ko ;
     rdfs:comment "이 항목이 답에 쓰이는 역량 질문 번호(CQ-nn)"@ko .
-drug:scopeIncludes a owl:AnnotationProperty ; rdfs:label "해당 범위"@ko ; rdfs:comment "이 클래스에 드는 대상"@ko .
-drug:scopeExcludes a owl:AnnotationProperty ; rdfs:label "비해당 범위"@ko ; rdfs:comment "이 클래스에 들지 않는 대상"@ko .
+drug:scopeIncludes a owl:AnnotationProperty ; rdfs:label "해당 범위"@ko ; rdfs:comment "이 클래스에 포함되는 대상"@ko .
+drug:scopeExcludes a owl:AnnotationProperty ; rdfs:label "비해당 범위"@ko ; rdfs:comment "이 클래스에 포함되지 않는 대상"@ko .
 drug:key a owl:AnnotationProperty ; rdfs:label "키"@ko ;
     rdfs:comment "한 건을 가려내는 속성. 키 값이 같으면 같은 개체로 봄(동일 규칙)"@ko .
 drug:nameProperty a owl:AnnotationProperty ; rdfs:label "대표 이름 속성"@ko ;
@@ -126,7 +126,7 @@ drug:Product a owl:Class ;
 
 drug:Ingredient a owl:Class ;
     rdfs:label "성분"@ko ; drug:graphName "Ingredient" ;
-    rdfs:comment "품목에 든 유효성분 하나"@ko ;
+    rdfs:comment "품목에 포함된 유효성분 하나"@ko ;
     drug:scopeIncludes "RDB ingredient 의 성분명. 표기만 다른 같은 성분은 성분 매핑표로 하나로 모음"@ko ;
     drug:scopeExcludes "첨가제(성분표에 없음), 함량과 단위(이 예제의 역량 질문이 쓰지 않음)"@ko ;
     drug:key drug:ingredientName ;
@@ -183,12 +183,12 @@ drug:NoUseGroup a owl:Class ;
 
 drug:hasIngredient a owl:ObjectProperty ; rdfs:label "성분"@ko ; drug:graphName "HAS_INGREDIENT" ;
     rdfs:domain drug:Product ; rdfs:range drug:Ingredient ; drug:source "RDB" ; drug:inGraph false ;
-    rdfs:comment "품목에 든 성분. RDB ingredient 한 행이 관계 하나. 그래프에 두지 않고 검색기가 item_seq 로 조회함"@ko ;
+    rdfs:comment "품목에 포함된 성분. RDB ingredient 한 행이 관계 하나. 그래프에 두지 않고 검색기가 item_seq 로 조회함"@ko ;
     drug:competencyQuestion "CQ-01" , "CQ-02" , "CQ-06" .
 
 drug:inGroup a owl:ObjectProperty ; rdfs:label "효능군"@ko ; drug:graphName "IN_GROUP" ;
     rdfs:domain drug:Product ; rdfs:range drug:EfficacyGroup ; drug:source "매핑표:maps/product_group.ttl" ; drug:inGraph true ;
-    rdfs:comment "품목이 드는 효능군. 품목 효능군 매핑표로 채움(CP-03)"@ko ;
+    rdfs:comment "품목이 포함되는 효능군. 품목 효능군 매핑표로 채움(CP-03)"@ko ;
     drug:competencyQuestion "CQ-02" , "CQ-06" .
 
 drug:avoidWith a owl:ObjectProperty ; rdfs:label "함께 쓰지 않음"@ko ; drug:graphName "AVOID_WITH" ;
@@ -203,7 +203,7 @@ drug:notFor a owl:ObjectProperty ; rdfs:label "쓰면 안 되는 사람"@ko ; dr
 
 drug:refersToGroup a owl:ObjectProperty ; rdfs:label "가리키는 효능군"@ko ; drug:graphName "REFERS_TO_GROUP" ;
     rdfs:domain drug:AvoidTarget ; rdfs:range drug:EfficacyGroup ; drug:source "매핑표:maps/group_word.ttl" ; drug:inGraph true ;
-    rdfs:comment "함께 쓰면 안 되는 대상의 낱말 속에 든 효능군. 효능군 낱말 매핑표의 낱말을 찾아 이음(CP-04)"@ko ;
+    rdfs:comment "함께 쓰면 안 되는 대상의 낱말 속에 포함된 효능군. 효능군 낱말 매핑표의 낱말을 찾아 이음(CP-04)"@ko ;
     drug:competencyQuestion "CQ-02" .
 
 #################################################################
@@ -238,7 +238,7 @@ drug:targetName a owl:DatatypeProperty ; rdfs:label "대상 낱말"@ko ; drug:gr
     rdfs:domain drug:AvoidTarget ; rdfs:range xsd:string ; rdfs:comment "본문에 적힌 그대로의 낱말(예: 아세트아미노펜을 포함하는 다른 제품)"@ko .
 drug:mentionsIngredient a owl:DatatypeProperty ; rdfs:label "가리키는 성분명"@ko ; drug:graphName "mentions_ingredient" ;
     rdfs:domain drug:AvoidTarget ; rdfs:range xsd:string ;
-    rdfs:comment "대상 낱말 속에 든 대표 성분명. 성분 매핑표로 채우고, 검색기가 이 이름으로 RDB ingredient 를 조회함(CP-02). 성분이 RDB 에만 있어 관계 대신 속성으로 둠"@ko .
+    rdfs:comment "대상 낱말 속에 포함된 대표 성분명. 성분 매핑표로 채우고, 검색기가 이 이름으로 RDB ingredient 를 조회함(CP-02). 성분이 RDB 에만 있어 관계 대신 속성으로 둠"@ko .
 drug:noUseName a owl:DatatypeProperty ; rdfs:label "대상 낱말"@ko ; drug:graphName "no_use_name" ;
     rdfs:domain drug:NoUseGroup ; rdfs:range xsd:string ; rdfs:comment "본문에 적힌 그대로의 낱말(예: 만 7세 이하의 어린이)"@ko .
 
@@ -314,7 +314,7 @@ drug:person_pregnant a skos:Concept ; skos:inScheme drug:PersonScheme ; skos:pre
 drug:person_child a skos:Concept ; skos:inScheme drug:PersonScheme ; skos:prefLabel "어린이"@ko ; skos:altLabel "소아"@ko , "아이"@ko .
 
 drug:DrugClassScheme a skos:ConceptScheme ; rdfs:label "약효 분류"@ko ;
-    rdfs:comment "금지 낱말이 가리키는 약 분류와 그 하위 개념. 성분의 자리는 WHO ATC 분류를 따름(이부프로펜 M01AE01 은 M01A 비스테로이드성 항염제에 듦. 아세트아미노펜 N02BE01 은 들지 않음)"@ko .
+    rdfs:comment "금지 낱말이 가리키는 약 분류와 그 하위 개념. 성분의 자리는 WHO ATC 분류를 따름(이부프로펜 M01AE01 은 M01A 비스테로이드성 항염제에 포함됨. 아세트아미노펜 N02BE01 은 포함되지 않음)"@ko .
 drug:cls_antiinflam a skos:Concept ; skos:inScheme drug:DrugClassScheme ; skos:prefLabel "소염진통제"@ko ; skos:altLabel "소염(항염)진통제"@ko , "항염진통제"@ko .
 drug:cls_nsaid a skos:Concept ; skos:inScheme drug:DrugClassScheme ; skos:prefLabel "비스테로이드성 소염진통제"@ko ; skos:altLabel "NSAID"@ko ;
     skos:notation "M01A" ; skos:broader drug:cls_antiinflam .
@@ -323,4 +323,4 @@ drug:ing_ibuprofen a skos:Concept ; skos:inScheme drug:DrugClassScheme ; skos:pr
 
 drug:mentionsClass a owl:DatatypeProperty ; rdfs:label "가리키는 약효 분류"@ko ; drug:graphName "mentions_class" ;
     rdfs:domain drug:AvoidTarget ; rdfs:range xsd:string ;
-    rdfs:comment "대상 낱말 속에 든 약효 분류의 대표 이름(skos:prefLabel). 검색기가 이 분류의 하위 개념(skos:broader 를 거꾸로)까지 내려가 성분을 모아 RDB 를 조회함"@ko .
+    rdfs:comment "대상 낱말 속에 포함된 약효 분류의 대표 이름(skos:prefLabel). 검색기가 이 분류의 하위 개념(skos:broader 를 거꾸로)까지 내려가 성분을 모아 RDB 를 조회함"@ko .

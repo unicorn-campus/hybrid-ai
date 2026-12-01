@@ -198,7 +198,7 @@ def avoid_with(p: dict, item: str | None, t: Tools) -> dict:
 def not_for(p: dict, item: str | None, t: Tools) -> dict:
     """CQ-03. 쓰면 안 되는 사람 낱말(NoUseGroup)에 NOT_FOR 로 이어진 품목과 그 낱말이 나온 S4 청크를 읽음(문서 검색)."""
     words = [w.split() for w in t.synonyms(p["person_text"], t.person_rows)]  # 동의어로 넓힌 낱말들(낱말마다 띄어쓰기 단위로 나눔)
-    rows = t.cypher(f"NoUseGroup 낱말에 {words} 중 하나의 모든 조각이 든 품목", "MATCH (x:Product)-[:NOT_FOR]->(n:NoUseGroup) "
+    rows = t.cypher(f"NoUseGroup 낱말에 {words} 중 하나의 모든 조각이 포함된 품목", "MATCH (x:Product)-[:NOT_FOR]->(n:NoUseGroup) "
                     "WHERE any(ws IN $ws WHERE all(w IN ws WHERE n.no_use_name CONTAINS w)) AND ($g = '' OR (x)-[:IN_GROUP]->(:EfficacyGroup {group_name: $g})) "
                     "RETURN x.item_seq AS s, n.no_use_name AS word, [(n)-[:FROM_CHUNK]->(c) WHERE c.item_seq = x.item_seq | c.chunk_id] AS chunks "
                     "ORDER BY s", ws=words, g=p["group_name"])
@@ -224,7 +224,7 @@ def storage(p: dict, item: str | None, t: Tools) -> dict:
 
 
 def common_ingredient(p: dict, item: str | None, t: Tools) -> dict:
-    """CQ-06. 효능군의 품목을 그래프에서 읽고(CP-03), 그 품목 모두에 든 대표 성분명을 RDB 에서 구함(DB와 문서의 조합)."""
+    """CQ-06. 효능군의 품목을 그래프에서 읽고(CP-03), 그 품목 모두에 포함된 대표 성분명을 RDB 에서 구함(DB와 문서의 조합)."""
     items = t.group_items(p["group_name"]) if p["group_name"] else []
     rows = t.sql("효능군 품목의 성분", "SELECT item_seq, ingredient_name FROM ingredient WHERE item_seq = ANY(%s)", (items,)) if items else []
     rep = dict(t.ing_rows)  # 표기 변형 -> 대표 성분명
@@ -232,7 +232,7 @@ def common_ingredient(p: dict, item: str | None, t: Tools) -> dict:
     for s, name in rows:
         owners.setdefault(rep.get(name, name), set()).add(s)
     common = sorted(n for n, s in owners.items() if len(s) == len(items))
-    return {"items": items, "values": common, "facts": [f"모든 품목({len(items)}개)에 든 성분: {', '.join(common) or '없음'}"]}
+    return {"items": items, "values": common, "facts": [f"모든 품목({len(items)}개)에 포함된 성분: {', '.join(common) or '없음'}"]}
 
 
 ROUTES = {"CQ-01": by_ingredient, "CQ-02": avoid_with, "CQ-03": not_for, "CQ-04": expired, "CQ-05": storage, "CQ-06": common_ingredient}
