@@ -56,3 +56,8 @@ drug:drug_guide_EfficacyGroupShape a sh:NodeShape ;
     sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
     sh:property [ sh:path drug:groupName ; sh:datatype xsd:string ; sh:order 0 ; drug:keyOrder 0 ;
             drug:fill "코드 목록" ; drug:fillNote "drug:EfficacyGroupScheme 의 skos:notation 4가지. 인덱서가 시작할 때 4개 노드를 만듦" ] .
+
+# 금지 낱말에서 약효 분류를 찾아 적음(코드 목록의 이름으로 찾음). 줄 번호를 지키려고 AvoidTargetShape 에 따로 덧붙임
+drug:drug_guide_AvoidTargetShape sh:property [ sh:path drug:mentionsClass ; sh:datatype xsd:string ; sh:order 3 ;
+            drug:fill "코드 목록" ; drug:fillTable drug:DrugClassScheme ; drug:matchOrder "긴 이름부터" ;
+            drug:fillNote "targetName 안에서 약효 분류 개념의 이름(prefLabel, altLabel)을 긴 이름부터 찾고, 찾으면 그 개념의 prefLabel 을 적음" ] .

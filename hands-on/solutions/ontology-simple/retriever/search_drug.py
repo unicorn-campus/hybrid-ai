@@ -1,7 +1,7 @@
 """안전상비의약품 검색기. 질문을 역량 질문 하나에 맞추고, 그 질문의 지식 경로대로 근거를 모아 답함.
 
 실행(ontology-simple 폴더에서):
-  ../ontology/.venv/Scripts/python.exe retriever/search_drug.py --qid E03   평가 문항 하나(E01 ~ E13, data/eval_questions.json)를 돌림
+  ../ontology/.venv/Scripts/python.exe retriever/search_drug.py --qid E03   평가 문항 하나(E01 ~ E15, data/eval_questions.json)를 돌림
   ../ontology/.venv/Scripts/python.exe retriever/search_drug.py --eval      평가 문항 전체를 돌려 data/eval_result.md 를 씀
 
 단계 4개: R1 질문 읽기 -> R2 키 찾기 -> R3 근거 모으기 -> R4 답 만들기. 순서는 answer_question 이 정함.
@@ -57,6 +57,9 @@ class Tools:
         self.calls, self.trace = 0, []
         self.groups = ot.code_list(self.onto, ot.read_classes(self.onto)["EfficacyGroup"]["code_list"])
         self.ing_rows = ot.approved_rows(self.onto, ot.DRUG.IngredientNameTable)
+        self.person_rows = ot.label_rows(self.onto, ot.DRUG.PersonScheme)  # 동의어: 사람 개념의 이름들
+        self.group_rows = ot.label_rows(self.onto, ot.DRUG.EfficacyGroupScheme)  # 동의어: 효능군의 다른 이름
+        self.expand = True  # False 면 동의어와 상위 개념으로 넓히지 않음(--no-expand, 온톨로지 적용 전과 견줄 때)
 
     def ask(self, system: str, user: str) -> str:
         """Groq 에 한 번 물음(호출 수에 셈). 한도 초과(429)는 20초 기다려 다시 부름."""
@@ -90,6 +93,18 @@ class Tools:
         reps = {to for f, to in self.ing_rows if name in (f, to)}
         return sorted({f for f, to in self.ing_rows if to in reps} | {name})
 
+    def synonyms(self, word: str, rows: list[tuple[str, str]]) -> list[str]:
+        """동의어(skos:altLabel): 낱말 속 개념 이름을 같은 개념의 모든 이름으로 바꾼 낱말 목록. 예) 임산부 -> 임산부, 임부, 임신부."""
+        found = ot.find_words(word, rows) if self.expand else []
+        out = {word}
+        for name, pref in found:
+            out |= {word.replace(name, other) for other, p in rows if p == pref}
+        return sorted(out)
+
+    def classes_to_ingredients(self, cls: str) -> list[str]:
+        """상위 개념(skos:broader): 약효 분류와 그 하위 개념을 모두 펼친 이름. 예) 소염진통제 -> 비스테로이드성 소염진통제, 이부프로펜."""
+        return ot.narrower_labels(self.onto, cls) if self.expand else []
+
     def group_items(self, group: str) -> list[str]:
         """효능군 노드에 IN_GROUP 으로 이어진 품목(CP-03)."""
         rows = self.cypher(f"효능군 {group} 의 품목", "MATCH (p:Product)-[:IN_GROUP]->(:EfficacyGroup {group_name: $g}) RETURN p.item_seq AS s ORDER BY s", g=group)
@@ -120,8 +135,8 @@ def read_question(question: str, cqs: dict, tools: Tools) -> dict:
 - cq: 맞는 역량 질문 번호(CQ-01 형식). 목록에 맞는 것이 없으면 "없음"
 - product_name: 질문에 나온 제품명(예: 판콜에이내복액, 타이레놀). 없으면 ""
 - ingredient_name: 질문에 나온 성분명. 없으면 ""
-- group_name: 질문에 나온 효능군. 값은 {', '.join(tools.groups)} 중 하나. 질문에 효능군 낱말(해열제는 해열진통제)이 없으면 ""
-- person_text: 먹으면 안 되는 사람을 e약은요 표기로 짧게(예: 7세 이하, 임부). 없으면 ""
+- group_name: 질문에 나온 약 종류 낱말을 그대로(예: 소화제, 해열제). 없으면 ""
+- person_text: 먹으면 안 되는 사람. 나이는 「N세 이하」 꼴로 쓰고, 사람을 가리키는 낱말은 질문에 나온 그대로(예: 7세 이하, 임산부, 소아). 없으면 ""
 
 질문: {question}"""
     content = tools.ask(system, user)
@@ -158,7 +173,7 @@ def avoid_with(p: dict, item: str | None, t: Tools) -> dict:
     if not item:
         return {"items": [], "facts": ["품목을 찾지 못함"]}
     words = t.cypher("품목의 AVOID_WITH 낱말", "MATCH (:Product {item_seq: $s})-[:AVOID_WITH]->(a) OPTIONAL MATCH (a)-[:REFERS_TO_GROUP]->(g) "
-                     "RETURN a.target_name AS word, a.mentions_ingredient AS ing, g.group_name AS grp, "
+                     "RETURN a.target_name AS word, a.mentions_ingredient AS ing, a.mentions_class AS cls, g.group_name AS grp, "
                      "[(a)-[:FROM_CHUNK]->(c) WHERE c.item_seq = $s | c.chunk_id] AS chunks", s=item)
     reasons: dict[str, list] = {}
     for w in words:
@@ -166,6 +181,11 @@ def avoid_with(p: dict, item: str | None, t: Tools) -> dict:
             rows = t.sql(f"성분 {w['ing']} 의 품목", "SELECT DISTINCT item_seq FROM ingredient WHERE ingredient_name = ANY(%s)", (t.variants(w["ing"]),))
             for (s,) in rows:
                 reasons.setdefault(s, []).append(f"금지 낱말 '{w['word']}' (성분 {w['ing']})")
+        if w["cls"]:  # 상위 개념: 약효 분류를 하위 개념까지 펼쳐 성분을 모음
+            names = sorted({v for n in t.classes_to_ingredients(w["cls"]) for v in t.variants(n)})
+            rows = t.sql(f"약효 분류 {w['cls']} 의 하위 성분 {names} 의 품목", "SELECT DISTINCT item_seq FROM ingredient WHERE ingredient_name = ANY(%s)", (names,))
+            for (s,) in rows:
+                reasons.setdefault(s, []).append(f"금지 낱말 '{w['word']}' (약효 분류 {w['cls']})")
         if w["grp"]:
             for s in t.group_items(w["grp"]):
                 reasons.setdefault(s, []).append(f"금지 낱말 '{w['word']}' (효능군 {w['grp']})")
@@ -177,11 +197,11 @@ def avoid_with(p: dict, item: str | None, t: Tools) -> dict:
 
 def not_for(p: dict, item: str | None, t: Tools) -> dict:
     """CQ-03. 쓰면 안 되는 사람 낱말(NoUseGroup)에 NOT_FOR 로 이어진 품목과 그 낱말이 나온 S4 청크를 읽음(문서 검색)."""
-    word = p["person_text"].replace(" ", "")
-    rows = t.cypher(f"NoUseGroup 낱말에 '{p['person_text']}' 가 든 품목", "MATCH (x:Product)-[:NOT_FOR]->(n:NoUseGroup) "
-                    "WHERE replace(n.no_use_name, ' ', '') CONTAINS $w AND ($g = '' OR (x)-[:IN_GROUP]->(:EfficacyGroup {group_name: $g})) "
+    words = [w.split() for w in t.synonyms(p["person_text"], t.person_rows)]  # 동의어로 넓힌 낱말들(낱말마다 띄어쓰기 단위로 나눔)
+    rows = t.cypher(f"NoUseGroup 낱말에 {words} 중 하나의 모든 조각이 든 품목", "MATCH (x:Product)-[:NOT_FOR]->(n:NoUseGroup) "
+                    "WHERE any(ws IN $ws WHERE all(w IN ws WHERE n.no_use_name CONTAINS w)) AND ($g = '' OR (x)-[:IN_GROUP]->(:EfficacyGroup {group_name: $g})) "
                     "RETURN x.item_seq AS s, n.no_use_name AS word, [(n)-[:FROM_CHUNK]->(c) WHERE c.item_seq = x.item_seq | c.chunk_id] AS chunks "
-                    "ORDER BY s", w=word, g=p["group_name"])
+                    "ORDER BY s", ws=words, g=p["group_name"])
     reasons: dict[str, list] = {}
     for r in rows:
         reasons.setdefault(r["s"], []).append(f"낱말 '{r['word']}'")
@@ -266,6 +286,8 @@ def answer_question(question: str, t: Tools, cqs: dict) -> dict:
     """질문 하나를 R1 ~ R4 로 처리하고 기록(dict)을 돌려줌. data/logs/ 에도 JSON 으로 남김."""
     start, calls0, t.trace = time.time(), t.calls, []
     p = read_question(question, cqs, t)
+    if p["group_name"] and t.expand:  # 동의어: 효능군의 다른 이름을 대표 이름으로(예: 해열제 -> 해열진통제)
+        p["group_name"] = next((pref for name, pref in t.group_rows if name == p["group_name"]), p["group_name"])
     found = find_item(p["product_name"], t) if p["cq"] in ("CQ-02", "CQ-05") else []
     ev = gather_evidence(question, p, found[0][0] if found else None, t)
     answer = make_answer(question, p, ev, found, t)
@@ -308,11 +330,12 @@ def run_eval(t: Tools, cqs: dict) -> None:
         if not ok:
             wrong.append(f"- {it['id']}: {it['question']} -> {got}")
     done = sum(r.count("| 맞음 |") for r in rows)
-    md = [f"# 검색기 평가 결과 ({time.strftime('%Y-%m-%d')})", "", f"정답 {done} / {len(rows)}문항, Groq 호출 {t.calls}번  ",
+    name = "eval_result.md" if t.expand else "eval_result_no_expand.md"  # 넓히지 않은 실행은 따로 남겨 견줌
+    md = [f"# 검색기 평가 결과 ({time.strftime('%Y-%m-%d')}{'' if t.expand else ', 동의어와 상위 개념 넓히기 끔'})", "", f"정답 {done} / {len(rows)}문항, Groq 호출 {t.calls}번  ",
           "", "| 문항 | 질문 | 기대 | 결과 | 정답 | 시간(초) | LLM 호출 |", "|------|------|------|------|------|----------|----------|"] + rows
     md += ["", "## 틀린 문항", ""] + (wrong or ["없음"])
-    (DATA / "eval_result.md").write_text("\n".join(md) + "\n", encoding="utf-8")
-    print(f"정답 {done}/{len(rows)}, Groq 호출 {t.calls}번 -> retriever/data/eval_result.md")
+    (DATA / name).write_text("\n".join(md) + "\n", encoding="utf-8")
+    print(f"정답 {done}/{len(rows)}, Groq 호출 {t.calls}번 -> retriever/data/{name}")
 
 
 def main() -> None:
@@ -321,10 +344,12 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="안전상비의약품 검색기. 질문은 평가 문항 번호로 고름")
     ap.add_argument("--qid", type=str.upper, choices=sorted(items), metavar="QID", help=f"평가 문항 번호({min(items)} ~ {max(items)})")
     ap.add_argument("--eval", action="store_true", help="평가 문항 전체를 돌림")
+    ap.add_argument("--no-expand", action="store_true", help="동의어와 상위 개념으로 넓히지 않음(온톨로지 적용 전과 견줄 때)")
     args = ap.parse_args()
     if not args.qid and not args.eval:
         ap.error(f"--qid({min(items)} ~ {max(items)})나 --eval 이 필요함")
     t, cqs = Tools(), read_cq_table()
+    t.expand = not args.no_expand
     if args.eval:
         return run_eval(t, cqs)
     it = items[args.qid]

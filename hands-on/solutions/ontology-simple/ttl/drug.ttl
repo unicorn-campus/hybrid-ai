@@ -43,7 +43,7 @@ drug:fill a owl:AnnotationProperty ; rdfs:label "채우는 방법"@ko ;
 drug:fillNote a owl:AnnotationProperty ; rdfs:label "채우는 방법 설명"@ko ;
     rdfs:comment "코드 목록, 메타데이터, 매핑표로 채울 때 어느 칸이나 어느 표에서 읽는지"@ko .
 drug:fillTable a owl:AnnotationProperty ; rdfs:label "찾는 매핑표"@ko ;
-    rdfs:comment "매핑표의 fromValue 를 찾아 속성이나 관계를 채울 때 쓰는 매핑표(drug:MatchTable)"@ko .
+    rdfs:comment "매핑표의 fromValue 를 찾아 속성이나 관계를 채울 때 쓰는 매핑표(drug:MatchTable). 코드 목록(skos:ConceptScheme)이면 개념의 이름(skos:prefLabel, skos:altLabel)을 찾음"@ko .
 drug:matchOrder a owl:AnnotationProperty ; rdfs:label "찾는 순서"@ko ;
     rdfs:comment "매핑표의 낱말을 본문 낱말 안에서 찾는 순서. '긴 이름부터'면 긴 낱말을 먼저 찾고 찾은 글자는 다시 쓰지 않음"@ko .
 drug:pruneIfMissing a owl:AnnotationProperty ; rdfs:label "값이 빠지면 노드를 지움"@ko ;
@@ -247,11 +247,11 @@ drug:noUseName a owl:DatatypeProperty ; rdfs:label "대상 낱말"@ko ; drug:gra
 #################################################################
 
 drug:EfficacyGroupScheme a skos:ConceptScheme ; rdfs:label "안전상비의약품 효능군"@ko ;
-    rdfs:comment "안전상비의약품 지정 고시의 효능군 4가지. 상하위가 없어 skos:broader 를 쓰지 않음"@ko .
-drug:grp_pain a skos:Concept ; skos:inScheme drug:EfficacyGroupScheme ; skos:notation "해열진통제" ; skos:prefLabel "해열진통제"@ko .
-drug:grp_cold a skos:Concept ; skos:inScheme drug:EfficacyGroupScheme ; skos:notation "감기약" ; skos:prefLabel "감기약"@ko .
-drug:grp_digest a skos:Concept ; skos:inScheme drug:EfficacyGroupScheme ; skos:notation "소화제" ; skos:prefLabel "소화제"@ko .
-drug:grp_patch a skos:Concept ; skos:inScheme drug:EfficacyGroupScheme ; skos:notation "파스" ; skos:prefLabel "파스"@ko .
+    rdfs:comment "안전상비의약품 지정 고시의 효능군 4가지. 상하위가 없어 skos:broader 를 쓰지 않음. skos:altLabel 은 질문에 나오는 다른 이름(동의어)"@ko .
+drug:grp_pain a skos:Concept ; skos:inScheme drug:EfficacyGroupScheme ; skos:notation "해열진통제" ; skos:prefLabel "해열진통제"@ko ; skos:altLabel "해열제"@ko , "진통제"@ko .
+drug:grp_cold a skos:Concept ; skos:inScheme drug:EfficacyGroupScheme ; skos:notation "감기약" ; skos:prefLabel "감기약"@ko ; skos:altLabel "종합감기약"@ko .
+drug:grp_digest a skos:Concept ; skos:inScheme drug:EfficacyGroupScheme ; skos:notation "소화제" ; skos:prefLabel "소화제"@ko ; skos:altLabel "소화약"@ko .
+drug:grp_patch a skos:Concept ; skos:inScheme drug:EfficacyGroupScheme ; skos:notation "파스" ; skos:prefLabel "파스"@ko ; skos:altLabel "붙이는 약"@ko .
 
 drug:PermitStatusScheme a skos:ConceptScheme ; rdfs:label "허가 상태"@ko ;
     rdfs:comment "permit_info.cancel_type. NULL 은 '정상'으로 읽음. 테이블 전체 조회로 확인(정상 9, 취하 2, 폐업 2)"@ko .
@@ -302,3 +302,25 @@ drug:CP-05 a drug:CrossingPoint ; rdfs:label "목록 품목과 현행 품목"@ko
     drug:matchKind "값 같음" ;
     drug:lookupOrder "목록의 타이레놀 계열 4품목은 취하 또는 폐업한 품목기준코드를 가리킴. 같은 이름의 현행 품목(예: 202106092)은 다른 코드와 다른 업체로 허가됨. 두 코드를 잇는 자료가 원천에 없어 잇지 않음"@ko ;
     drug:linkStatus "끊김" .
+
+#################################################################
+# 동의어(skos:altLabel)와 상위 개념(skos:broader)
+# 그래프 탐색이나 벡터 검색만으로는 이을 수 없는 낱말을 잇는 규칙. 검색기가 질문과 금지 낱말을 이 개념으로 넓혀 찾음
+#################################################################
+
+drug:PersonScheme a skos:ConceptScheme ; rdfs:label "복용 대상 사람"@ko ;
+    rdfs:comment "e약은요의 쓰면 안 되는 사람 낱말과 질문 낱말을 맞추는 동의어 목록. 검색기가 질문 낱말을 같은 개념의 모든 이름으로 바꿔 찾음"@ko .
+drug:person_pregnant a skos:Concept ; skos:inScheme drug:PersonScheme ; skos:prefLabel "임부"@ko ; skos:altLabel "임산부"@ko , "임신부"@ko .
+drug:person_child a skos:Concept ; skos:inScheme drug:PersonScheme ; skos:prefLabel "어린이"@ko ; skos:altLabel "소아"@ko , "아이"@ko .
+
+drug:DrugClassScheme a skos:ConceptScheme ; rdfs:label "약효 분류"@ko ;
+    rdfs:comment "금지 낱말이 가리키는 약 분류와 그 하위 개념. 성분의 자리는 WHO ATC 분류를 따름(이부프로펜 M01AE01 은 M01A 비스테로이드성 항염제에 듦. 아세트아미노펜 N02BE01 은 들지 않음)"@ko .
+drug:cls_antiinflam a skos:Concept ; skos:inScheme drug:DrugClassScheme ; skos:prefLabel "소염진통제"@ko ; skos:altLabel "소염(항염)진통제"@ko , "항염진통제"@ko .
+drug:cls_nsaid a skos:Concept ; skos:inScheme drug:DrugClassScheme ; skos:prefLabel "비스테로이드성 소염진통제"@ko ; skos:altLabel "NSAID"@ko ;
+    skos:notation "M01A" ; skos:broader drug:cls_antiinflam .
+drug:ing_ibuprofen a skos:Concept ; skos:inScheme drug:DrugClassScheme ; skos:prefLabel "이부프로펜"@ko ;
+    skos:notation "M01AE01" ; skos:broader drug:cls_nsaid .
+
+drug:mentionsClass a owl:DatatypeProperty ; rdfs:label "가리키는 약효 분류"@ko ; drug:graphName "mentions_class" ;
+    rdfs:domain drug:AvoidTarget ; rdfs:range xsd:string ;
+    rdfs:comment "대상 낱말 속에 든 약효 분류의 대표 이름(skos:prefLabel). 검색기가 이 분류의 하위 개념(skos:broader 를 거꾸로)까지 내려가 성분을 모아 RDB 를 조회함"@ko .

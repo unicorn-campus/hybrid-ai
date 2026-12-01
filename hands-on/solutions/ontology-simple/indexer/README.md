@@ -44,7 +44,7 @@ LLM은 `AvoidTarget`과 `NoUseGroup`의 낱말만 뽑고, 관계는 만들지 �
 | `Product` | 청크 메타데이터의 `item_seq` |
 | `IN_GROUP` | 품목 효능군 매핑표(`item_seq`로 찾음) |
 | `AVOID_WITH`, `NOT_FOR` | 같은 청크에서 뽑힌 노드마다 그 청크의 품목에서 이음 |
-| `REFERS_TO_GROUP`, `mentions_ingredient` | 효능군 낱말 매핑표, 성분 매핑표(낱말 안에서 긴 이름부터 부분 일치) |
+| `REFERS_TO_GROUP`, `mentions_ingredient`, `mentions_class` | 효능군 낱말 매핑표, 성분 매핑표, 약효 분류 코드 목록의 이름(낱말 안에서 긴 이름부터 부분 일치) |
 
 ## 3. 결과 파일
 

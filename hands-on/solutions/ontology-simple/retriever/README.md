@@ -6,18 +6,22 @@
 ## 1. 실행
 
 ontology-simple 폴더에서 실행함. 가상환경은 기존 온톨로지 예제의 것을 씀.  
-질문은 직접 넣지 않고 평가 문항 번호(`--qid`, E01 ~ E13)로 고름. 문항과 기대 답은 `data/eval_questions.json`에 있음.
+질문은 직접 넣지 않고 평가 문항 번호(`--qid`, E01 ~ E15)로 고름. 문항과 기대 답은 `data/eval_questions.json`에 있음.
 
 ```
 ../ontology/.venv/Scripts/python.exe retriever/search_drug.py --qid E03
 ../ontology/.venv/Scripts/python.exe retriever/search_drug.py --eval
+../ontology/.venv/Scripts/python.exe retriever/search_drug.py --eval --no-expand
 ```
+
+- `--no-expand`: 동의어(`skos:altLabel`)와 상위 개념(`skos:broader`)으로 넓히는 일을 끔. 온톨로지 적용 전과 견줄 때 씀.  
+  결과는 `data/eval_result_no_expand.md`에 따로 남음(2026-12-01: 켬 15/15, 끔 12/15. 틀린 셋은 E04, E14, E15)
 
 - `--qid`: 그 문항 하나를 돌리고 끝에 기대 답과 견준 채점 줄(`[채점] … -> 맞음`)을 찍음. 대소문자는 가리지 않음  
 
 - 필요한 것: 인덱서로 적재한 Neo4j 그래프, 실행 중인 RDB(`rdb/compose.yml`, localhost:5433), `secrets/.env`의 Groq와 Cohere 키  
 - 질문마다 기록(JSON)이 `data/logs/`에 남음. `--eval`은 `data/eval_questions.json` 전체를 돌려 `data/eval_result.md`를 씀  
-- Groq 호출은 한 번 실행에 50번을 넘기지 않음(질문 하나당 2번, 평가 13문항 26번)  
+- Groq 호출은 한 번 실행에 50번을 넘기지 않음(질문 하나당 2번, 평가 15문항 30번)  
 
 ## 2. 단계
 
@@ -31,8 +35,8 @@ ontology-simple 폴더에서 실행함. 가상환경은 기존 온톨로지 예�
 | 역량 질문 | 경로 | R3 함수 |
 |-----------|------|---------|
 | CQ-01 | DB 조회 | `by_ingredient`(성분 매핑표의 표기 변형을 SQL IN) |
-| CQ-02 | DB와 문서의 조합 | `avoid_with`(금지 낱말, 성분, 효능군) |
-| CQ-03 | 문서 검색 | `not_for`(NoUseGroup 낱말 일부로 찾음) |
+| CQ-02 | DB와 문서의 조합 | `avoid_with`(금지 낱말, 성분, 효능군, 약효 분류를 하위 개념까지 펼침) |
+| CQ-03 | 문서 검색 | `not_for`(사람 낱말을 동의어로 넓힌 뒤 NoUseGroup 낱말에서 찾음) |
 | CQ-04 | DB 조회 | `expired`(허가 상태가 정상이 아닌 목록 품목) |
 | CQ-05 | DB와 문서의 조합 | `storage`(저장방법과 S7 청크) |
 | CQ-06 | DB와 문서의 조합 | `common_ingredient`(효능군 품목 모두에 든 성분) |

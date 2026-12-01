@@ -239,8 +239,8 @@ def fill_graph(onto: ot.Onto, classes: dict, shapes: dict, extracted: dict) -> d
                 for p in shape["props"]:
                     if p["fill"] == "메타데이터" and p["kind"] == "link":  # 같은 청크에서 뽑힌 노드에 이음
                         rels += [(owner["id"], p["name"], t["id"]) for t in made.get(p["target"], [])]
-                    elif p["fill"] == "매핑표":
-                        rows = tables.setdefault(p["table"], ot.approved_rows(onto, p["table"]))
+                    elif p["fill"] in ("매핑표", "코드 목록") and p["table"]:  # 매핑표의 행이나 코드 목록의 이름으로 찾음
+                        rows = tables.setdefault(p["table"], ot.lookup_rows(onto, p["table"]))
                         word = owner["props"][classes[label]["key"]]
                         pairs = ot.find_words(word, rows) if p["longest_first"] else [r for r in rows if r[0] == word]
                         if p["kind"] == "link":

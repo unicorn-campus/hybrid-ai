@@ -178,3 +178,32 @@ def property_uris(onto: Onto) -> dict:
     return {str(n): s for s, n in onto.drug.subject_objects(DRUG.graphName)
             if (s, RDF.type, OWL.DatatypeProperty) in onto.drug
             or (s, RDF.type, OWL.ObjectProperty) in onto.drug}
+
+
+# ---------------------------------------------------------------------------
+# 동의어와 상위 개념(SKOS)
+# ---------------------------------------------------------------------------
+def label_rows(onto: Onto, scheme) -> list[tuple[str, str]]:
+    """코드 목록 개념의 모든 이름(prefLabel, altLabel)을 (이름, 대표 이름) 으로 모음. 매핑표의 행과 같은 꼴."""
+    rows = []
+    for c in onto.drug.subjects(SKOS.inScheme, scheme):
+        pref = str(_one(onto.drug, c, SKOS.prefLabel))
+        rows += [(str(n), pref) for n in [*onto.drug.objects(c, SKOS.prefLabel), *onto.drug.objects(c, SKOS.altLabel)]]
+    return rows
+
+
+def lookup_rows(onto: Onto, table) -> list[tuple[str, str]]:
+    """drug:fillTable 이 매핑표면 approved 행을, 코드 목록이면 개념의 이름을 돌려줌."""
+    return label_rows(onto, table) if (table, RDF.type, SKOS.ConceptScheme) in onto.drug else approved_rows(onto, table)
+
+
+def narrower_labels(onto: Onto, pref: str) -> list[str]:
+    """대표 이름이 pref 인 개념과 그 아래(skos:broader 를 거꾸로 따라간) 모든 개념의 대표 이름(상위 개념 펼치기)."""
+    top = [c for c in onto.drug.subjects(SKOS.prefLabel, None) if str(_one(onto.drug, c, SKOS.prefLabel)) == pref]
+    seen, stack = [], top
+    while stack:
+        c = stack.pop()
+        if c not in seen:
+            seen.append(c)
+            stack += list(onto.drug.subjects(SKOS.broader, c))
+    return [str(_one(onto.drug, c, SKOS.prefLabel)) for c in seen]
