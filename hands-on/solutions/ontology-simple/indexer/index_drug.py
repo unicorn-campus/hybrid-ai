@@ -170,6 +170,8 @@ def extract_entities(chunks: list[dict], schema: dict, llm_sections: list[str], 
     cache_file = DATA / "llm_cache.json"
     cache = json.loads(cache_file.read_text(encoding="utf-8")) if cache_file.exists() else {}
     targets = [c for c in chunks if c["section"] in llm_sections]
+    empty = [c["chunk_id"] for c in targets if not c["text"].strip()]  # e약은요에 답이 없는 절. 뽑을 글이 없어 LLM 을 부르지 않음
+    targets = [c for c in targets if c["text"].strip()]
     if sample:  # 예시 청크를 맨 앞에 두고 N 개만
         targets = sorted(targets, key=lambda c: c["chunk_id"] != EXAMPLE)[:sample]
     llm = ExtractLLM(ChatGroq(model=LLM_MODEL, api_key=secret("GROQ_API_KEY"), temperature=0, max_tokens=LLM_MAX_TOKENS,
@@ -202,10 +204,11 @@ def extract_entities(chunks: list[dict], schema: dict, llm_sections: list[str], 
         pruned.update(p.label for p in result.pruning_stats.pruned_nodes)
         nodes[chunk["chunk_id"]] = [{"label": n.label, "properties": dict(n.properties or {})} for n in result.graph.nodes]
     counts = Counter(n["label"] for ns in nodes.values() for n in ns)
-    say(f"[3단계 추출] 청크 {len(targets)}개, LLM 호출 {llm.calls}번, 캐시 사용 {hits}번, 노드 {dict(counts)}, 가지치기로 지움 {dict(pruned)}")
+    say(f"[3단계 추출] 청크 {len(targets)}개(빈 절 {len(empty)}개는 건너뜀), LLM 호출 {llm.calls}번, 캐시 사용 {hits}번, "
+        f"노드 {dict(counts)}, 가지치기로 지움 {dict(pruned)}")
     if EXAMPLE in nodes:
         say(f"  예) {EXAMPLE}: " + ", ".join(f"{n['label']}='{list(n['properties'].values())[0]}'" for n in nodes[EXAMPLE]))
-    return {"nodes": nodes, "calls": llm.calls, "cache_hits": hits, "pruned": dict(pruned), "targets": targets}
+    return {"nodes": nodes, "calls": llm.calls, "cache_hits": hits, "pruned": dict(pruned), "targets": targets, "skipped_empty": empty}
 
 
 # ===========================================================================
@@ -413,7 +416,8 @@ def main() -> None:
     if args.until == "split":
         return finish("split")
     extracted = stage("extract", extract_entities, chunks, ctx["schema"], ctx["rules"]["llm_sections"], not args.no_cache, args.sample)
-    report["stages"]["extract"].update(llm_calls=extracted["calls"], cache_hits=extracted["cache_hits"], pruned=extracted["pruned"])
+    report["stages"]["extract"].update(llm_calls=extracted["calls"], cache_hits=extracted["cache_hits"], pruned=extracted["pruned"],
+                                      skipped_empty=extracted["skipped_empty"])
     report["llm_calls"] = extracted["calls"]
     if args.until == "extract":
         return finish("extract")

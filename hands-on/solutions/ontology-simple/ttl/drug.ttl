@@ -9,7 +9,7 @@
 # 원천: RDB 1개(rdb/compose.yml 의 PostgreSQL safedrug, 테이블 3개)와 문서 1종(docs/drug_guides/*.md, e약은요 13건).
 # RDB 행은 그래프에 복제하지 않음. 그래프에는 문서에서 뽑은 낱말과 품목 키, 효능군만 두고 RDB 는 키로 조회함.
 # 추론기를 쓰지 않음. 인덱서와 검색기가 이 파일의 규칙을 읽어 실행함.
-# 표준에 없는 낱말은 '설계용 낱말' 절에서 drug: 아래에 두고 뜻을 rdfs:comment 로 적음.
+# 표준에 없는 사용자 정의 어휘(custom vocabulary)는 '설계용 어휘' 절에서 drug: 아래에 주석 속성(annotation property)으로 두고 뜻을 rdfs:comment 로 적음.
 
 <https://safe-drug.example/ontology> a owl:Ontology ;
     rdfs:label "안전상비의약품 온톨로지"@ko ;
@@ -17,7 +17,7 @@
     owl:versionInfo 1 .
 
 #################################################################
-# 설계용 낱말 (표준에 없는 것만)
+# 설계용 어휘(custom vocabulary). 표준에 없는 것만
 #################################################################
 
 drug:graphName a owl:AnnotationProperty ; rdfs:label "그래프 이름"@ko ;

@@ -30,7 +30,7 @@ ontology-simple 폴더에서 실행함. 가상환경은 기존 온톨로지 예�
 |------|------|---------|-----------|
 | 1 | `read_ontology` | Turtle에서 클래스, Shape, LLM 지시(GraphSchema), 매핑표를 읽음 | 개념, Define, Extract 지시 |
 | 2 | `split_documents` | 문서 13건을 `## 질문` 절 하나당 청크 하나로 나눔(91개) | 청킹 |
-| 3 | `extract_entities` | 금지 절 S3, S4, S5(39개)에서 LLM이 낱말 노드 두 가지만 뽑고 가지치기함 | Extract |
+| 3 | `extract_entities` | 금지 절 S3, S4, S5(39개) 가운데 글이 있는 27개에서 LLM이 낱말 노드 두 가지만 뽑고 가지치기함. 빈 절 12개는 부르지 않음 | Extract |
 | 4 | `fill_graph` | 코드 목록, 메타데이터, 매핑표로 나머지 노드, 속성, 관계를 채움 | 분류 |
 | 5 | `merge_graph` | 이름 단계(`drug:nameSteps`)를 적용한 키가 같은 노드를 하나로 합침 | 동일 |
 | 6 | `check_graph` | `checks.ttl`의 `그래프` 범위 규칙으로 SHACL 검사함 | 검사(허용 값, 허용 수) |
