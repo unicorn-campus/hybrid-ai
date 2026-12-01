@@ -32,7 +32,7 @@ ontology-simple 폴더에서 실행함. 가상환경은 기존 온톨로지 예�
 | CQ-03 | 문서 검색 | `not_for`(NoUseGroup 낱말 일부로 찾음) |
 | CQ-04 | DB 조회 | `expired`(허가 상태가 정상이 아닌 목록 품목) |
 | CQ-05 | DB와 문서의 조합 | `storage`(저장방법과 S7 청크) |
-| CQ-06 | DB와 문서의 조합 | `common_ingredient`(소화제 품목 모두에 든 성분) |
+| CQ-06 | DB와 문서의 조합 | `common_ingredient`(효능군 품목 모두에 든 성분) |
 
 ## 3. 벡터 검색 문법
 
