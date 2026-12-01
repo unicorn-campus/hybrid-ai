@@ -1,0 +1,42 @@
+{
+  "doc": "drug_guide",
+  "doc_type_value": "drug_guide",
+  "status": "확정",
+  "source_glob": "docs/drug_guides/*.md",
+  "splitter": "heading_boundary",
+  "marker_regex": "^## (?P<title>.+)$",
+  "head_kind": "header",
+  "head_body": false,
+  "metadata_regex": {
+    "item_seq": "itemSeq=(?P<item_seq>[0-9]{9})",
+    "doc_title": "^# (?P<doc_title>.+)$",
+    "guide_updated": "e약은요 수정일자: (?P<guide_updated>[0-9]{4}-[0-9]{2}-[0-9]{2})"
+  },
+  "section_codes": {
+    "이 약의 효능은 무엇입니까?": "S1",
+    "이 약은 어떻게 사용합니까?": "S2",
+    "이 약을 사용하기 전에 반드시 알아야 할 내용은 무엇입니까?": "S3",
+    "이 약의 사용상 주의사항은 무엇입니까?": "S4",
+    "이 약을 사용하는 동안 주의해야 할 약 또는 음식은 무엇입니까?": "S5",
+    "이 약은 어떤 이상반응이 나타날 수 있습니까?": "S6",
+    "이 약은 어떻게 보관해야 합니까?": "S7"
+  },
+  "unknown_section": "오류로 멈춤(절 제목이 일곱 가지 밖이면 원본이 바뀐 것임)",
+  "llm_sections": ["S3", "S4", "S5"],
+  "unit_kind_for_marker": "section",
+  "id_fields": ["item_seq", "section"],
+  "id_format": "{item_seq}-{section}",
+  "metadata_on_every_unit": ["item_seq", "doc_title", "section", "section_title", "source"],
+  "boundaries": [
+    "'## 질문' 한 줄이 절의 시작. 절 사이에서만 나눔. 문서마다 절 7개가 같은 차례로 있음(13건 모두 확인)",
+    "첫 '## ' 앞(제목, 출처, 수정일자, 받은 날, 안내 인용)은 머리말 한 건으로 두고 본문이 아님(body false). 메타데이터만 여기서 읽음"
+  ],
+  "reasons": [
+    "e약은요는 질문 7개로 이미 나뉘어 있고, 역량 질문은 절 하나에서 답이 나옴(CQ-02는 S5, CQ-03은 S4, CQ-05는 S7)",
+    "절이 짧아(문서 하나 1.8 ~ 6.6KB) 더 나누지 않음. 한 절이 한 청크라 같은 절을 시험과 설계로 가르기 쉬움",
+    "LLM 추출은 금지와 주의가 적힌 S3, S4, S5에만 돌림(13 × 3 = 39번 호출). 나머지 절은 검색용 청크로만 씀"
+  ],
+  "counts": {"documents": 13, "units_body": 91, "units_header": 13, "llm_units": 39},
+  "group_key": "item_seq(품목 하나의 절 7개가 한 묶음)",
+  "bundle": {"by": "none", "name": "all", "why": "문서가 13건뿐이라 묶음을 나누지 않음"}
+}

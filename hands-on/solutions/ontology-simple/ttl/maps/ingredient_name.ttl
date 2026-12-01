@@ -1,0 +1,23 @@
+@prefix drug: <https://safe-drug.example/ontology#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# 성분 매핑표(CP-02). 성분명 표기 -> 대표 성분명.
+# 두 곳에서 씀: ① RDB ingredient.ingredient_name 을 대표 이름으로 고를 때(table_map, 글자 전체 같음)
+# ② e약은요 대상 낱말 안에서 성분명을 찾을 때(긴 이름부터, 부분 일치). approved 행만 씀
+
+drug:IngredientNameTable a drug:MatchTable ;
+    rdfs:label "성분 매핑표"@ko ;
+    rdfs:comment "같은 성분을 제형 표기(과립, 미분화)까지 붙여 다르게 적은 것을 대표 성분명 하나로 모음"@ko ;
+    drug:row drug:ing_I01 ,
+        drug:ing_I02 ,
+        drug:ing_I03 ,
+        drug:ing_I04 .
+
+drug:ing_I01 a drug:MatchRow ; drug:fromValue "아세트아미노펜" ; drug:toValue "아세트아미노펜" ; drug:rowStatus "approved" ;
+    drug:basis "기준 표기. RDB 3행(199303108, 196800036, 199400202)과 e약은요 낱말 「아세트아미노펜을 포함하는 다른 제품」에 나옴. 설계 확정 2026-12-01(교육용 예제, 강사 검토 대상)"@ko .
+drug:ing_I02 a drug:MatchRow ; drug:fromValue "아세트아미노펜 과립" ; drug:toValue "아세트아미노펜" ; drug:rowStatus "approved" ;
+    drug:basis "「과립」은 원료의 제형 표기이고 성분은 같음. RDB 2행(199303109, 199402278). 설계 확정 2026-12-01(교육용 예제, 강사 검토 대상)"@ko .
+drug:ing_I03 a drug:MatchRow ; drug:fromValue "아세트아미노펜 (미분화)" ; drug:toValue "아세트아미노펜" ; drug:rowStatus "approved" ;
+    drug:basis "「미분화」는 입자 크기 표기이고 성분은 같음. RDB 1행(199603002). 설계 확정 2026-12-01(교육용 예제, 강사 검토 대상)"@ko .
+drug:ing_I04 a drug:MatchRow ; drug:fromValue "판크레아틴장용과립" ; drug:toValue "판크레아틴" ; drug:rowStatus "needs_review" ;
+    drug:basis "RDB 1행(198700405). 장용과립은 제형 표기로 보이나 함량 기준이 판크레아틴과 같은지 원천에서 확인하지 못함. 담당자 확인 전까지 쓰지 않음"@ko .

@@ -1,0 +1,50 @@
+@prefix drug: <https://safe-drug.example/ontology#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# 품목 효능군 매핑표(CP-03). 품목기준코드 -> 효능군 코드값(drug:EfficacyGroupScheme).
+# RDB 에 효능군 열이 없어 보건복지부 「안전상비의약품 지정에 관한 고시」의 효능군(해열진통제 5, 감기약 2, 소화제 4, 파스 2)으로 짝지음.
+# 각 행의 근거에 그 품목 e약은요 효능 절의 첫 낱말을 함께 적음
+
+drug:ProductGroupTable a drug:MatchTable ;
+    rdfs:label "품목 효능군 매핑표"@ko ;
+    rdfs:comment "품목기준코드를 효능군 4가지 가운데 하나에 짝지음. 품목 하나에 효능군 하나"@ko ;
+    drug:row drug:pg_P01 ,
+        drug:pg_P02 ,
+        drug:pg_P03 ,
+        drug:pg_P04 ,
+        drug:pg_P05 ,
+        drug:pg_P06 ,
+        drug:pg_P07 ,
+        drug:pg_P08 ,
+        drug:pg_P09 ,
+        drug:pg_P10 ,
+        drug:pg_P11 ,
+        drug:pg_P12 ,
+        drug:pg_P13 .
+
+drug:pg_P01 a drug:MatchRow ; drug:fromValue "200300406" ; drug:toValue drug:grp_digest ; drug:rowStatus "approved" ;
+    drug:basis "닥터베아제정. 고시 효능군과 효능 절 「소화불량, 식욕감퇴(식욕부진), 과식, 체함」이 맞음. 설계 확정 2026-12-01(교육용 예제, 강사 검토 대상)"@ko .
+drug:pg_P02 a drug:MatchRow ; drug:fromValue "198700405" ; drug:toValue drug:grp_digest ; drug:rowStatus "approved" ;
+    drug:basis "베아제정. 고시 효능군과 효능 절 「소화불량, 식욕감퇴(식욕부진), 과식, 체함」이 맞음. 설계 확정 2026-12-01(교육용 예제, 강사 검토 대상)"@ko .
+drug:pg_P03 a drug:MatchRow ; drug:fromValue "200501321" ; drug:toValue drug:grp_patch ; drug:rowStatus "approved" ;
+    drug:basis "신신파스아렉스. 고시 효능군과 효능 절 「어깨결림, 허리통, 신경통, 타박상, 근육통, 관절통」(붙이는 약)이 맞음. 설계 확정 2026-12-01(교육용 예제, 강사 검토 대상)"@ko .
+drug:pg_P04 a drug:MatchRow ; drug:fromValue "198601920" ; drug:toValue drug:grp_pain ; drug:rowStatus "approved" ;
+    drug:basis "어린이부루펜시럽(이부프로펜). 고시 효능군과 효능 절 「감기로 인한 발열 및 동통(통증), 두통, 신경통, 근육통」이 맞음. 설계 확정 2026-12-01(교육용 예제, 강사 검토 대상)"@ko .
+drug:pg_P05 a drug:MatchRow ; drug:fromValue "199303109" ; drug:toValue drug:grp_pain ; drug:rowStatus "approved" ;
+    drug:basis "어린이용타이레놀정80밀리그람(아세트아미노펜). 고시 효능군과 효능 절 「감기로 인한 발열 및 동통(통증), 두통, 신경통, 근육통」이 맞음. 설계 확정 2026-12-01(교육용 예제, 강사 검토 대상)"@ko .
+drug:pg_P06 a drug:MatchRow ; drug:fromValue "199603002" ; drug:toValue drug:grp_pain ; drug:rowStatus "approved" ;
+    drug:basis "어린이타이레놀현탁액. 고시 효능군과 효능 절 「감기로 인한 발열 및 동통(통증), 두통, 신경통, 근육통」이 맞음. 설계 확정 2026-12-01(교육용 예제, 강사 검토 대상)"@ko .
+drug:pg_P07 a drug:MatchRow ; drug:fromValue "198400250" ; drug:toValue drug:grp_patch ; drug:rowStatus "approved" ;
+    drug:basis "제일쿨파프. 고시 효능군과 효능 절 「어깨결림, 허리통, 신경통, 타박상, 근육통, 관절통」(붙이는 약)이 맞음. 설계 확정 2026-12-01(교육용 예제, 강사 검토 대상)"@ko .
+drug:pg_P08 a drug:MatchRow ; drug:fromValue "199402278" ; drug:toValue drug:grp_pain ; drug:rowStatus "approved" ;
+    drug:basis "타이레놀정160밀리그람(아세트아미노펜). 고시 효능군과 효능 절 「감기로 인한 발열 및 동통(통증), 두통, 신경통, 근육통」이 맞음. 설계 확정 2026-12-01(교육용 예제, 강사 검토 대상)"@ko .
+drug:pg_P09 a drug:MatchRow ; drug:fromValue "199303108" ; drug:toValue drug:grp_pain ; drug:rowStatus "approved" ;
+    drug:basis "타이레놀정500밀리그람(아세트아미노펜). 고시 효능군과 효능 절 「감기로 인한 발열 및 동통(통증), 두통, 신경통, 근육통」이 맞음. 설계 확정 2026-12-01(교육용 예제, 강사 검토 대상)"@ko .
+drug:pg_P10 a drug:MatchRow ; drug:fromValue "196800036" ; drug:toValue drug:grp_cold ; drug:rowStatus "approved" ;
+    drug:basis "판콜에이내복액. 고시 효능군과 효능 절 「감기의 여러 증상(콧물, 코막힘, 재채기, 인후통)」이 맞음. 설계 확정 2026-12-01(교육용 예제, 강사 검토 대상)"@ko .
+drug:pg_P11 a drug:MatchRow ; drug:fromValue "199400202" ; drug:toValue drug:grp_cold ; drug:rowStatus "approved" ;
+    drug:basis "판피린티정. 고시 효능군과 효능 절 「감기의 여러 증상(콧물, 코막힘, 재채기, 인후통)」이 맞음. 설계 확정 2026-12-01(교육용 예제, 강사 검토 대상)"@ko .
+drug:pg_P12 a drug:MatchRow ; drug:fromValue "199900926" ; drug:toValue drug:grp_digest ; drug:rowStatus "approved" ;
+    drug:basis "훼스탈골드정. 고시 효능군과 효능 절 「소화불량, 식욕감퇴(식욕부진), 과식, 체함」이 맞음. 설계 확정 2026-12-01(교육용 예제, 강사 검토 대상)"@ko .
+drug:pg_P13 a drug:MatchRow ; drug:fromValue "199801026" ; drug:toValue drug:grp_digest ; drug:rowStatus "approved" ;
+    drug:basis "훼스탈플러스정. 고시 효능군과 효능 절 「소화불량, 식욕감퇴(식욕부진), 과식, 체함」이 맞음. 설계 확정 2026-12-01(교육용 예제, 강사 검토 대상)"@ko .

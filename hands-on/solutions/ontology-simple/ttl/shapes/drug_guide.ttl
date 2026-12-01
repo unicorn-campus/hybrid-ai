@@ -1,0 +1,58 @@
+@prefix drug: <https://safe-drug.example/ontology#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+# 문서 Shape: e약은요 복약 안내(drug_guide). 분할 규칙은 doc/drug_guide/unit_text_rules.json.
+# LLM 은 낱말 노드 두 가지(AvoidTarget, NoUseGroup)만 뽑음. 관계는 LLM 이 만들지 않고 채우는 단계가 만듦.
+#   품목 노드: 청크 메타데이터 item_seq 로 만듦(RDB 의 제품명, 성분은 그래프에 복제하지 않음)
+#   품목 -> 효능군: 품목 효능군 매핑표(maps/product_group.ttl)로 이음
+#   품목 -> 낱말: 같은 추출 청크의 메타데이터 item_seq 로 이음
+#   낱말 -> 효능군: 효능군 낱말 매핑표의 낱말을 본문 낱말 안에서 찾아 이음
+#   낱말 -> 성분명: 성분 매핑표의 낱말을 찾아 속성으로 적음(검색기가 이 이름으로 RDB 를 조회함)
+# sh:description 은 LLM 이 그대로 읽는 지시임. 값이 없으면 속성을 내지 않게 적음.
+
+drug:doc_drug_guide a drug:DocumentKind ;
+    drug:docId "drug_guide" ;
+    drug:llmSections "S3" , "S4" , "S5" .
+
+drug:drug_guide_ProductShape a sh:NodeShape ;
+    sh:targetClass drug:Product ;
+    drug:nodeMadeBy "채우는 단계" ;
+    sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path drug:itemSeq ; sh:datatype xsd:string ; sh:order 0 ; drug:keyOrder 0 ;
+            drug:fill "메타데이터" ; drug:fillNote "청크 메타데이터 item_seq(머리말 출처 주소의 itemSeq)" ] ,
+        [ sh:path drug:inGroup ; sh:class drug:EfficacyGroup ; sh:order 3 ;
+            drug:fill "매핑표" ; drug:fillTable drug:ProductGroupTable ;
+            drug:fillNote "item_seq 가 fromValue 인 approved 행의 toValue 효능군으로 이음" ] ,
+        [ sh:path drug:avoidWith ; sh:class drug:AvoidTarget ; sh:order 1 ;
+            drug:fill "메타데이터" ; drug:fillNote "같은 추출 청크에서 뽑힌 AvoidTarget 노드마다 그 청크의 item_seq 품목에서 이음" ] ,
+        [ sh:path drug:notFor ; sh:class drug:NoUseGroup ; sh:order 2 ;
+            drug:fill "메타데이터" ; drug:fillNote "같은 추출 청크에서 뽑힌 NoUseGroup 노드마다 그 청크의 item_seq 품목에서 이음" ] .
+
+drug:drug_guide_AvoidTargetShape a sh:NodeShape ;
+    sh:targetClass drug:AvoidTarget ;
+    sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path drug:targetName ; sh:datatype xsd:string ; sh:order 0 ; drug:keyOrder 0 ;
+            drug:fill "LLM 추출" ; drug:pruneIfMissing true ;
+            sh:description "'~과 함께 복용(사용)하지 마십시오' 문장에 쉼표로 나열된 대상 하나를 원문 그대로 옮김(예: 아세트아미노펜을 포함하는 다른 제품, 다른 감기약, 알코올). 괄호 속 풀이는 함께 옮김. 대상마다 노드 하나를 만듦. '의사 또는 약사와 상의하십시오'로 끝나는 문장의 대상은 금지가 아니므로 노드를 만들지 않음. 이 약을 쓰면 안 되는 사람은 이 노드가 아님" ] ,
+        [ sh:path drug:mentionsIngredient ; sh:datatype xsd:string ; sh:order 1 ;
+            drug:fill "매핑표" ; drug:fillTable drug:IngredientNameTable ; drug:matchOrder "긴 이름부터" ;
+            drug:fillNote "targetName 안에서 성분 매핑표 approved 행의 fromValue 를 찾고, 찾으면 toValue(대표 성분명)를 적음. 성분은 RDB 에만 있어 관계가 아닌 속성임" ] ,
+        [ sh:path drug:refersToGroup ; sh:class drug:EfficacyGroup ; sh:order 2 ;
+            drug:fill "매핑표" ; drug:fillTable drug:GroupWordTable ; drug:matchOrder "긴 이름부터" ;
+            drug:fillNote "targetName 안에서 효능군 낱말 매핑표 approved 행의 fromValue 를 찾고, 찾으면 toValue 효능군으로 이음" ] .
+
+drug:drug_guide_NoUseGroupShape a sh:NodeShape ;
+    sh:targetClass drug:NoUseGroup ;
+    sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path drug:noUseName ; sh:datatype xsd:string ; sh:order 0 ; drug:keyOrder 0 ;
+            drug:fill "LLM 추출" ; drug:pruneIfMissing true ;
+            sh:description "'~은(는) 이 약을 복용(사용)하지 마십시오' 문장에 쉼표로 나열된 사람이나 상태 하나를 원문 그대로 옮김(예: 만 7세 이하의 어린이, 30개월 이하의 유아, 이 약에 과민증 환자). 대상마다 노드 하나를 만듦. 사용 부위(눈 주위, 상처부위, 점막), 복용 기간 제한, '의사 또는 약사와 상의하십시오' 대상은 노드를 만들지 않음" ] .
+
+drug:drug_guide_EfficacyGroupShape a sh:NodeShape ;
+    sh:targetClass drug:EfficacyGroup ;
+    drug:nodeMadeBy "코드 목록" ;
+    sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path drug:groupName ; sh:datatype xsd:string ; sh:order 0 ; drug:keyOrder 0 ;
+            drug:fill "코드 목록" ; drug:fillNote "drug:EfficacyGroupScheme 의 skos:notation 4가지. 인덱서가 시작할 때 4개 노드를 만듦" ] .

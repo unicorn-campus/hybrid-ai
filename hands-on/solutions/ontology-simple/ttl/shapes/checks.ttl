@@ -1,0 +1,100 @@
+@prefix drug: <https://safe-drug.example/ontology#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+# 데이터 검사 조건(검사 규칙). 검사 규칙은 데이터를 바꾸지 않고 위반만 보고함.
+# 검사 범위(drug:checkScope)
+#   그래프      : 인덱서 검사 단계가 적재한 그래프를 꺼내 검사함
+#   DB와 그래프 : 설계 검사가 RDB 조회 결과를 메모리의 개체로 바꿔 그래프와 함께 검사함(RDB 행은 저장하지 않음)
+# 1) 키  2) 허용 값(sh:in)  3) 허용 수(sh:minCount, sh:maxCount)  4) 참조 무결성(sh:sparql)
+# 허용 값은 값 전체를 확인한 코드 목록만 씀(drug:PermitStatusScheme, drug:EfficacyGroupScheme).
+# 문서에서 뽑는 낱말(대상 낱말, 쓰면 안 되는 사람)은 목록을 고정하지 않아 허용 값 검사를 걸지 않음.
+
+#################################################################
+# 1) 키
+#################################################################
+
+drug:check_ProductKey a sh:NodeShape ; sh:targetClass drug:Product ; drug:checkScope "그래프" ;
+    sh:property [ sh:path drug:itemSeq ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[0-9]{9}$" ;
+        sh:message "품목기준코드가 없거나 9자리 숫자가 아님"@ko ] .
+
+drug:check_EfficacyGroupKey a sh:NodeShape ; sh:targetClass drug:EfficacyGroup ; drug:checkScope "그래프" ;
+    sh:property [ sh:path drug:groupName ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "효능군 이름이 없거나 둘 이상임"@ko ] .
+
+drug:check_AvoidTargetKey a sh:NodeShape ; sh:targetClass drug:AvoidTarget ; drug:checkScope "그래프" ;
+    sh:property [ sh:path drug:targetName ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "대상 낱말이 없거나 둘 이상임"@ko ] .
+
+drug:check_NoUseGroupKey a sh:NodeShape ; sh:targetClass drug:NoUseGroup ; drug:checkScope "그래프" ;
+    sh:property [ sh:path drug:noUseName ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "대상 낱말이 없거나 둘 이상임"@ko ] .
+
+drug:check_IngredientKey a sh:NodeShape ; sh:targetClass drug:Ingredient ; drug:checkScope "DB와 그래프" ;
+    sh:property [ sh:path drug:ingredientName ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "성분명이 없거나 둘 이상임"@ko ] .
+
+#################################################################
+# 2) 허용 값
+#################################################################
+
+drug:check_EfficacyGroupValues a sh:NodeShape ; sh:targetClass drug:EfficacyGroup ; drug:checkScope "그래프" ;
+    sh:property [ sh:path drug:groupName ; sh:in ( "해열진통제" "감기약" "소화제" "파스" ) ;
+        sh:message "효능군이 코드 목록(drug:EfficacyGroupScheme)의 4가지 밖임"@ko ] .
+
+drug:check_PermitStatusValues a sh:NodeShape ; sh:targetClass drug:Product ; drug:checkScope "DB와 그래프" ;
+    sh:property [ sh:path drug:permitStatus ; sh:maxCount 1 ; sh:in ( "정상" "취하" "폐업" ) ;
+        sh:message "허가 상태가 코드 목록(drug:PermitStatusScheme)의 3가지 밖임"@ko ] .
+
+#################################################################
+# 3) 허용 수
+#################################################################
+
+drug:check_ProductGroupCount a sh:NodeShape ; sh:targetClass drug:Product ; drug:checkScope "그래프" ;
+    sh:property [ sh:path drug:inGroup ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:message "품목은 효능군 하나에만 이어져야 함(품목 효능군 매핑표에 행이 없거나 둘 이상)"@ko ] .
+
+drug:check_AvoidTargetOwner a sh:NodeShape ; sh:targetClass drug:AvoidTarget ; drug:checkScope "그래프" ;
+    sh:property [ sh:path [ sh:inversePath drug:avoidWith ] ; sh:minCount 1 ;
+        sh:message "어느 품목에도 이어지지 않은 대상 낱말"@ko ] ,
+      [ sh:path drug:mentionsIngredient ; sh:maxCount 1 ; sh:message "가리키는 성분명은 하나까지"@ko ] .
+
+drug:check_NoUseGroupOwner a sh:NodeShape ; sh:targetClass drug:NoUseGroup ; drug:checkScope "그래프" ;
+    sh:property [ sh:path [ sh:inversePath drug:notFor ] ; sh:minCount 1 ;
+        sh:message "어느 품목에도 이어지지 않은 쓰면 안 되는 사람"@ko ] .
+
+drug:check_ProductInRdb a sh:NodeShape ; sh:targetClass drug:Product ; drug:checkScope "DB와 그래프" ;
+    sh:property [ sh:path drug:productName ; sh:minCount 1 ;
+            sh:message "문서의 품목기준코드가 RDB permit_info 에 없음(제품명을 읽지 못함)"@ko ] ,
+        [ sh:path drug:hasIngredient ; sh:minCount 1 ;
+            sh:message "RDB ingredient 에 성분이 한 행도 없는 품목"@ko ] .
+
+#################################################################
+# 4) 참조 무결성
+#################################################################
+
+drug:check_ListedProductActive a sh:NodeShape ; sh:targetClass drug:Product ; drug:checkScope "DB와 그래프" ;
+    sh:sparql [ a sh:SPARQLConstraint ;
+        sh:message "안전상비약 목록이 가리키는 품목기준코드의 허가가 유지되지 않음(취하 또는 폐업)"@ko ;
+        sh:prefixes drug:prefixes ;
+        sh:select """
+            SELECT $this ?status WHERE {
+                $this drug:inSafeList true .
+                $this drug:permitStatus ?status .
+                FILTER (STR(?status) != "정상")
+            }""" ] .
+
+drug:check_MentionedIngredientInRdb a sh:NodeShape ; sh:targetClass drug:AvoidTarget ; drug:checkScope "DB와 그래프" ;
+    sh:sparql [ a sh:SPARQLConstraint ;
+        sh:message "대상 낱말이 가리키는 성분명을 가진 품목이 RDB 에 없음"@ko ;
+        sh:prefixes drug:prefixes ;
+        sh:select """
+            SELECT $this ?name WHERE {
+                $this drug:mentionsIngredient ?name .
+                FILTER NOT EXISTS {
+                    ?p drug:hasIngredient ?i .
+                    ?i drug:ingredientName ?n .
+                    FILTER (STR(?n) = STR(?name))
+                }
+            }""" ] .
+
+drug:prefixes a owl:Ontology ;
+    sh:declare [ sh:prefix "drug" ; sh:namespace "https://safe-drug.example/ontology#"^^xsd:anyURI ] .

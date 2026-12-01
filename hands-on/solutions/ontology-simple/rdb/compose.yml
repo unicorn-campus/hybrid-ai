@@ -1,0 +1,34 @@
+# 안전상비의약품 예제 정형 DB (ontology-simple 전용)
+# 기동: docker compose -f rdb/compose.yml up -d   (ontology-simple 폴더에서)
+# 초기화 스크립트(init/)는 pgdata 볼륨이 비어 있을 때 한 번만 실행됨. 다시 적재하려면 down -v 후 up.
+# 공통 DB(backing-services/rdb, 5432)와 함께 띄울 수 있게 포트 5433, 이름과 볼륨을 따로 둠.
+name: hybrid-ai-drug-rdb
+services:
+  rdb:
+    image: postgres:18-alpine
+    container_name: hybrid-ai-drug-rdb
+    environment:
+      POSTGRES_DB: safedrug
+      POSTGRES_USER: safedrug
+      POSTGRES_PASSWORD: safedrug
+      LANG: ko_KR.utf8
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+    ports:
+      - "5433:5432"
+    volumes:
+      # Windows 바인드 마운트는 데이터 디렉터리 권한 문제를 일으키므로 명명 볼륨을 씀.
+      # postgres:18부터는 /var/lib/postgresql/data가 아니라 상위 디렉터리를 마운트함.
+      - pgdata:/var/lib/postgresql
+      - ./init:/docker-entrypoint-initdb.d:ro
+      # 적재할 CSV 원본. 읽기 전용으로 붙임
+      - ../docs:/docs:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U safedrug -d safedrug"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+    name: hybrid-ai-drug-pgdata

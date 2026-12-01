@@ -1,0 +1,25 @@
+@prefix drug: <https://safe-drug.example/ontology#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# 효능군 낱말 매핑표(CP-04). e약은요 대상 낱말 속 약 종류 낱말 -> 효능군 코드값(drug:EfficacyGroupScheme).
+# 대상 낱말 안에서 긴 이름부터 찾음(부분 일치). approved 행만 씀. not_linked 는 짝짓지 않기로 한 결정을 남긴 것
+
+drug:GroupWordTable a drug:MatchTable ;
+    rdfs:label "효능군 낱말 매핑표"@ko ;
+    rdfs:comment "함께 쓰면 안 되는 대상 낱말에 나온 약 종류 낱말을 효능군에 짝지음"@ko ;
+    drug:row drug:gw_G01 ,
+        drug:gw_G02 ,
+        drug:gw_G03 ,
+        drug:gw_G04 ,
+        drug:gw_G05 .
+
+drug:gw_G01 a drug:MatchRow ; drug:fromValue "감기약" ; drug:toValue drug:grp_cold ; drug:rowStatus "approved" ;
+    drug:basis "판콜에이내복액과 판피린티정의 「다른 감기약」. 낱말이 효능군 이름과 같음. 설계 확정 2026-12-01(교육용 예제, 강사 검토 대상)"@ko .
+drug:gw_G02 a drug:MatchRow ; drug:fromValue "해열진통제" ; drug:toValue drug:grp_pain ; drug:rowStatus "approved" ;
+    drug:basis "판콜에이내복액과 판피린티정의 함께 복용 금지 문장에 나옴. 낱말이 효능군 이름과 같음. 설계 확정 2026-12-01(교육용 예제, 강사 검토 대상)"@ko .
+drug:gw_G03 a drug:MatchRow ; drug:fromValue "소염(항염)진통제" ; drug:rowStatus "not_linked" ;
+    drug:basis "타이레놀 계열의 「다른 소염(항염)진통제」. 소염 작용이 없는 아세트아미노펜 제품도 해열진통제 효능군에 들어 범위가 다름. 짝짓지 않음"@ko .
+drug:gw_G04 a drug:MatchRow ; drug:fromValue "비스테로이드성 소염진통제" ; drug:rowStatus "not_linked" ;
+    drug:basis "어린이부루펜시럽의 「다른 비스테로이드성 소염진통제」. 해열진통제 효능군보다 좁은 약리 분류라 짝짓지 않음"@ko .
+drug:gw_G05 a drug:MatchRow ; drug:fromValue "진해거담제" ; drug:rowStatus "not_linked" ;
+    drug:basis "판콜에이내복액, 판피린티정에 나옴. 안전상비의약품 효능군 4가지에 없음"@ko .

@@ -1,0 +1,40 @@
+@prefix drug: <https://safe-drug.example/ontology#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+# RDB 읽기 전용 조회 결과와 온톨로지의 대응. RDB 적재 스키마가 아님.
+# DB: rdb/compose.yml 의 PostgreSQL(localhost:5433/safedrug), 계정 drug_reader(테이블 3개 SELECT 만 가능).
+# 이 예제는 회원 같은 개인 자료가 없어 세션 조건과 업무 뷰 없이 테이블을 바로 읽음.
+# 테이블 판정: permit_info 는 품목 클래스. safe_drug_list 는 item_seq 가 UNIQUE 라 품목과 한 대 하나여서 품목의 속성으로 합침.
+#   ingredient 는 한 행이 품목에서 성분으로 가는 관계 하나이고, 대표 성분명이 성분 클래스의 키.
+# 쓰지 않는 열: drug_class(13품목 모두 일반의약품), appearance, cancel_date, shelf_life, amount, unit, base_amount(역량 질문이 쓰지 않음).
+# 검사할 때만 조회 결과를 메모리의 개체로 바꾸고 저장하지 않음(shapes/checks.ttl 의 'DB와 그래프' 검사).
+
+drug:rdb_ProductShape a sh:NodeShape ;
+    sh:targetClass drug:Product ;
+    sh:property [ sh:path drug:itemSeq ; sh:datatype xsd:string ; sh:order 0 ; drug:keyOrder 0 ;
+            drug:table "public.permit_info" ; drug:column "item_seq" ] ,
+        [ sh:path drug:productName ; sh:datatype xsd:string ; sh:order 1 ;
+            drug:table "public.permit_info" ; drug:column "product_name" ] ,
+        [ sh:path drug:companyName ; sh:datatype xsd:string ; sh:order 2 ;
+            drug:table "public.permit_info" ; drug:column "company_name" ] ,
+        [ sh:path drug:permitStatus ; sh:datatype xsd:string ; sh:order 3 ;
+            drug:table "public.permit_info" ; drug:column "cancel_type" ;
+            drug:sqlRule "COALESCE(cancel_type, '정상')" ] ,
+        [ sh:path drug:permitDate ; sh:datatype xsd:date ; sh:order 4 ;
+            drug:table "public.permit_info" ; drug:column "permit_date" ] ,
+        [ sh:path drug:inSafeList ; sh:datatype xsd:boolean ; sh:order 5 ;
+            drug:table "public.safe_drug_list" ; drug:column "item_seq" ;
+            drug:sqlRule "EXISTS (SELECT 1 FROM public.safe_drug_list l WHERE l.item_seq = permit_info.item_seq)" ] ,
+        [ sh:path drug:storageText ; sh:datatype xsd:string ; sh:order 6 ;
+            drug:table "public.safe_drug_list" ; drug:column "storage" ] ,
+        [ sh:path drug:hasIngredient ; sh:class drug:Ingredient ; sh:order 7 ;
+            drug:table "public.ingredient" ; drug:column "item_seq" ;
+            sh:description "ingredient 한 행이 관계 하나. 같은 item_seq 의 품목에서 ingredient_name(성분 매핑표로 고른 이름)의 성분으로 이음" ] .
+
+drug:rdb_IngredientShape a sh:NodeShape ;
+    sh:targetClass drug:Ingredient ;
+    sh:property [ sh:path drug:ingredientName ; sh:datatype xsd:string ; sh:order 0 ; drug:keyOrder 0 ;
+            drug:table "public.ingredient" ; drug:column "ingredient_name" ;
+            sh:description "열 값을 drug:Ingredient 의 대표 이름 단계(nameSteps)로 고른 값. 표기 변형 3가지가 '아세트아미노펜' 하나가 됨" ] .

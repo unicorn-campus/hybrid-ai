@@ -1,0 +1,304 @@
+@prefix drug: <https://safe-drug.example/ontology#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+# 안전상비의약품 온톨로지 원본. prompts/design-kg-schema-ontology.md 의 결과 파일 구성을 따름.
+# 원천: RDB 1개(rdb/compose.yml 의 PostgreSQL safedrug, 테이블 3개)와 문서 1종(docs/drug_guides/*.md, e약은요 13건).
+# RDB 행은 그래프에 복제하지 않음. 그래프에는 문서에서 뽑은 낱말과 품목 키, 효능군만 두고 RDB 는 키로 조회함.
+# 추론기를 쓰지 않음. 인덱서와 검색기가 이 파일의 규칙을 읽어 실행함.
+# 표준에 없는 낱말은 '설계용 낱말' 절에서 drug: 아래에 두고 뜻을 rdfs:comment 로 적음.
+
+<https://safe-drug.example/ontology> a owl:Ontology ;
+    rdfs:label "안전상비의약품 온톨로지"@ko ;
+    rdfs:comment "편의점에서 파는 안전상비의약품 13품목의 목록, 허가정보, 성분(RDB)과 e약은요 복약 안내(문서)를 함께 쓰기 위한 교육용 온톨로지"@ko ;
+    owl:versionInfo 1 .
+
+#################################################################
+# 설계용 낱말 (표준에 없는 것만)
+#################################################################
+
+drug:graphName a owl:AnnotationProperty ; rdfs:label "그래프 이름"@ko ;
+    rdfs:comment "그래프에 쓰는 이름. 클래스는 라벨, 관계는 관계 유형, 속성은 속성 이름이 됨"@ko .
+drug:source a owl:AnnotationProperty ; rdfs:label "온 곳"@ko ;
+    rdfs:comment "클래스나 관계가 나온 원천. 'RDB', '문서:{doc}', '매핑표:{파일}', '코드 목록' 가운데 하나 이상"@ko .
+drug:inGraph a owl:AnnotationProperty ; rdfs:label "그래프에 둠"@ko ;
+    rdfs:comment "true 면 인덱서가 그래프에 노드나 관계로 만듦. false 면 RDB 에만 있고 검색기가 키로 조회함"@ko .
+drug:competencyQuestion a owl:AnnotationProperty ; rdfs:label "답하는 역량 질문"@ko ;
+    rdfs:comment "이 항목이 답에 쓰이는 역량 질문 번호(CQ-nn)"@ko .
+drug:scopeIncludes a owl:AnnotationProperty ; rdfs:label "해당 범위"@ko ; rdfs:comment "이 클래스에 드는 대상"@ko .
+drug:scopeExcludes a owl:AnnotationProperty ; rdfs:label "비해당 범위"@ko ; rdfs:comment "이 클래스에 들지 않는 대상"@ko .
+drug:key a owl:AnnotationProperty ; rdfs:label "키"@ko ;
+    rdfs:comment "한 건을 가려내는 속성. 키 값이 같으면 같은 개체로 봄(동일 규칙)"@ko .
+drug:nameProperty a owl:AnnotationProperty ; rdfs:label "대표 이름 속성"@ko ;
+    rdfs:comment "같은 대상을 한 노드로 모을 때 견주는 속성"@ko .
+drug:matchRule a owl:AnnotationProperty ; rdfs:label "맞추는 규칙"@ko ;
+    rdfs:comment "대표 이름 속성 값을 견주기 전에 고르는 규칙을 글로 적은 것"@ko .
+drug:nameSteps a owl:AnnotationProperty ; rdfs:label "대표 이름 단계 목록"@ko ;
+    rdfs:comment "drug:matchRule 을 도구가 그대로 실행할 수 있게 적은 JSON 목록. 쓸 수 있는 단계: nfc, strip, collapse_spaces, [table_map, 매핑표 파일]. table_map 은 매핑표에 approved 행이 있으면 짝지은 값으로 바꾸고 없으면 그대로 둠. 앞에서부터 차례로 적용함"@ko .
+drug:fill a owl:AnnotationProperty ; rdfs:label "채우는 방법"@ko ;
+    rdfs:comment "문서 Shape 의 속성과 관계를 채우는 방법. '코드 목록', '메타데이터', '매핑표', 'LLM 추출' 가운데 하나"@ko .
+drug:fillNote a owl:AnnotationProperty ; rdfs:label "채우는 방법 설명"@ko ;
+    rdfs:comment "코드 목록, 메타데이터, 매핑표로 채울 때 어느 칸이나 어느 표에서 읽는지"@ko .
+drug:fillTable a owl:AnnotationProperty ; rdfs:label "찾는 매핑표"@ko ;
+    rdfs:comment "매핑표의 fromValue 를 찾아 속성이나 관계를 채울 때 쓰는 매핑표(drug:MatchTable)"@ko .
+drug:matchOrder a owl:AnnotationProperty ; rdfs:label "찾는 순서"@ko ;
+    rdfs:comment "매핑표의 낱말을 본문 낱말 안에서 찾는 순서. '긴 이름부터'면 긴 낱말을 먼저 찾고 찾은 글자는 다시 쓰지 않음"@ko .
+drug:pruneIfMissing a owl:AnnotationProperty ; rdfs:label "값이 빠지면 노드를 지움"@ko ;
+    rdfs:comment "LLM 추출 속성에 true 로 달면 문서 GraphSchema 에 EXISTENCE 제약이 생기고, 그 값이 빠진 노드를 가지치기로 지움"@ko .
+drug:keyOrder a owl:AnnotationProperty ; rdfs:label "키 순서"@ko ; rdfs:comment "Shape 안에서 키 속성의 순서(0부터)"@ko .
+drug:nodeMadeBy a owl:AnnotationProperty ; rdfs:label "노드를 만드는 단계"@ko ;
+    rdfs:comment "'코드 목록'(SKOS 코드값에서 만듦) 또는 '채우는 단계'(문서 메타데이터에서 만듦). LLM 은 이 클래스의 노드를 만들지 않음"@ko .
+drug:codeList a owl:AnnotationProperty ; rdfs:label "만드는 코드 목록"@ko ;
+    rdfs:comment "drug:nodeMadeBy 가 '코드 목록'일 때 노드를 만드는 skos:ConceptScheme"@ko .
+drug:lexical a owl:AnnotationProperty ; rdfs:label "인덱싱 기본 낱말"@ko ;
+    rdfs:comment "true 이면 인덱싱 도구가 스스로 만드는 라벨이나 관계. 추출 대상이 아님"@ko .
+drug:table a owl:AnnotationProperty ; rdfs:label "읽는 테이블"@ko ;
+    rdfs:comment "읽기 전용 계정(drug_reader)이 읽는 테이블(스키마.테이블). 이 예제는 업무 뷰 없이 테이블을 바로 읽음"@ko .
+drug:column a owl:AnnotationProperty ; rdfs:label "열"@ko ; rdfs:comment "테이블의 열 이름"@ko .
+drug:sqlRule a owl:AnnotationProperty ; rdfs:label "읽는 식"@ko ;
+    rdfs:comment "열 값을 그대로 쓰지 않고 계산해 읽을 때의 SQL 식"@ko .
+drug:checkScope a owl:AnnotationProperty ; rdfs:label "검사 범위"@ko ;
+    rdfs:comment "'그래프'(인덱서 검사 단계가 그래프로 검사) 또는 'DB와 그래프'(설계 검사가 DB 조회 결과를 메모리에서 함께 읽어 검사)"@ko .
+
+drug:DocumentKind a rdfs:Class ; rdfs:label "문서 종류"@ko ;
+    rdfs:comment "문서 종류 하나(설계용 유형). shapes/{doc}.ttl 에 개체를 하나 두고 그 문서를 어떻게 채우는지 적음"@ko .
+drug:docId a owl:AnnotationProperty ; rdfs:label "문서 종류 식별자"@ko ; rdfs:comment "문서 종류 식별자({doc})"@ko .
+drug:llmSections a owl:AnnotationProperty ; rdfs:label "LLM 추출 절"@ko ;
+    rdfs:comment "LLM 추출을 돌리는 절 코드(schema/doc/{doc}/unit_text_rules.json 의 section_codes). 나머지 절은 검색용 청크로만 씀"@ko .
+
+drug:CrossingPoint a rdfs:Class ; rdfs:label "연결 지점"@ko ;
+    rdfs:comment "한 역량 질문의 답이 한 원천에서 다른 원천으로 넘어가는 자리(설계용 유형)"@ko .
+drug:MatchTable a rdfs:Class ; rdfs:label "매핑표"@ko ;
+    rdfs:comment "원천마다 다르게 적은 이름이나 코드를 온톨로지의 한 대상에 짝지은 표(설계용 유형). 행은 drug:MatchRow"@ko .
+drug:MatchRow a rdfs:Class ; rdfs:label "매핑표의 행"@ko ;
+    rdfs:comment "매핑표의 한 줄. 상태는 approved, needs_review, not_linked 가운데 하나. 도구는 approved 행만 씀"@ko .
+drug:matchKind a owl:AnnotationProperty ; rdfs:label "식별 규칙 종류"@ko ; rdfs:comment "'값 같음', '매핑표' 가운데 하나"@ko .
+drug:fromSource a owl:AnnotationProperty ; rdfs:label "출발 원천"@ko ; rdfs:comment "출발 자리가 있는 원천"@ko .
+drug:fromPlace a owl:AnnotationProperty ; rdfs:label "출발 자리"@ko ; rdfs:comment "연결이 시작하는 속성이나 칸"@ko .
+drug:toSource a owl:AnnotationProperty ; rdfs:label "도착 원천"@ko ; rdfs:comment "도착 자리가 있는 원천"@ko .
+drug:toPlace a owl:AnnotationProperty ; rdfs:label "도착 자리"@ko ; rdfs:comment "연결이 닿는 속성이나 칸"@ko .
+drug:lookupOrder a owl:AnnotationProperty ; rdfs:label "조회 순서"@ko ; rdfs:comment "연결을 따라가는 순서"@ko .
+drug:linkStatus a owl:AnnotationProperty ; rdfs:label "연결 상태"@ko ; rdfs:comment "'승인', 'needs_review', '끊김' 가운데 하나"@ko .
+drug:matchTable a owl:AnnotationProperty ; rdfs:label "쓰는 매핑표"@ko ; rdfs:comment "이 연결이 쓰는 매핑표"@ko .
+drug:row a owl:AnnotationProperty ; rdfs:label "행"@ko ; rdfs:comment "매핑표의 행"@ko .
+drug:fromValue a owl:AnnotationProperty ; rdfs:label "원천 쪽 값"@ko ; rdfs:comment "원천(DB 열이나 문서 낱말)에 적힌 값"@ko .
+drug:toValue a owl:AnnotationProperty ; rdfs:label "짝지은 값"@ko ; rdfs:comment "짝지은 대표 값이나 코드값(skos:Concept)"@ko .
+drug:rowStatus a owl:AnnotationProperty ; rdfs:label "행 상태"@ko ; rdfs:comment "approved, needs_review, not_linked 가운데 하나"@ko .
+drug:basis a owl:AnnotationProperty ; rdfs:label "근거"@ko ; rdfs:comment "짝짓기나 판단의 근거"@ko .
+
+#################################################################
+# 인덱싱 도구가 스스로 만드는 라벨과 관계
+# 관계 이름은 neo4j-graphrag LexicalGraphConfig 기본값을 씀. 라벨은 다른 예제(Chunk, OntoChunk)와 같은 Neo4j 를 쓰므로
+# 앞에 Drug 를 붙임. 추출 노드에는 모두 표시 라벨 __DrugEntity__ 를 함께 붙여 이 예제의 노드만 지우고 다시 만듦
+#################################################################
+
+drug:Document a owl:Class ; rdfs:label "문서(인덱싱 기본)"@ko ; drug:graphName "DrugDocument" ; drug:lexical true ;
+    rdfs:comment "인덱싱 도구가 원본 문서(e약은요 파일 하나)마다 만드는 노드. 추출 대상이 아님"@ko .
+drug:Chunk a owl:Class ; rdfs:label "청크(인덱싱 기본)"@ko ; drug:graphName "DrugChunk" ; drug:lexical true ;
+    rdfs:comment "인덱싱 도구가 추출 청크(절 하나)마다 만드는 노드. 추출 대상이 아님"@ko .
+drug:FROM_DOCUMENT a owl:ObjectProperty ; rdfs:label "청크가 속한 문서(인덱싱 기본)"@ko ; drug:graphName "FROM_DOCUMENT" ;
+    drug:lexical true ; rdfs:domain drug:Chunk ; rdfs:range drug:Document .
+drug:NEXT_CHUNK a owl:ObjectProperty ; rdfs:label "다음 청크(인덱싱 기본)"@ko ; drug:graphName "NEXT_CHUNK" ;
+    drug:lexical true ; rdfs:domain drug:Chunk ; rdfs:range drug:Chunk .
+drug:FROM_CHUNK a owl:ObjectProperty ; rdfs:label "추출된 청크(인덱싱 기본)"@ko ; drug:graphName "FROM_CHUNK" ;
+    drug:lexical true ; rdfs:range drug:Chunk ;
+    rdfs:comment "추출한 노드에서 그 노드가 나온 청크로 가는 관계. 출발 클래스는 모든 추출 클래스임"@ko .
+
+#################################################################
+# 클래스
+#################################################################
+
+drug:Product a owl:Class ;
+    rdfs:label "상비약 품목"@ko ; drug:graphName "Product" ;
+    rdfs:comment "품목기준코드 하나로 허가받은 의약품 품목 하나"@ko ;
+    drug:scopeIncludes "RDB permit_info 의 13품목(safe_drug_list 13행이 모두 가리킴). 문서 쪽은 e약은요 13건이 각각 한 품목을 가리킴"@ko ;
+    drug:scopeExcludes "e약은요 본문의 '다른 감기약', '아세트아미노펜을 포함하는 다른 제품' 같은 일반 지칭(특정 품목 하나를 가리키지 않음). 이런 말은 drug:AvoidTarget 으로 둠"@ko ;
+    drug:key drug:itemSeq ;
+    drug:nameProperty drug:productName ;
+    drug:matchRule "품목기준코드 값이 글자 그대로 같으면 같은 품목(CP-01). 제품명은 원천마다 길이가 달라(DB 는 괄호 속 성분과 수출명까지, e약은요 본문은 '이 약') 같은 품목을 가리는 데 쓰지 않음"@ko ;
+    drug:nameSteps '["nfc", "strip"]' ;
+    drug:source "RDB" , "문서:drug_guide" ;
+    drug:inGraph true ;
+    drug:competencyQuestion "CQ-01" , "CQ-02" , "CQ-03" , "CQ-04" , "CQ-05" , "CQ-06" .
+
+drug:Ingredient a owl:Class ;
+    rdfs:label "성분"@ko ; drug:graphName "Ingredient" ;
+    rdfs:comment "품목에 든 유효성분 하나"@ko ;
+    drug:scopeIncludes "RDB ingredient 의 성분명. 표기만 다른 같은 성분은 성분 매핑표로 하나로 모음"@ko ;
+    drug:scopeExcludes "첨가제(성분표에 없음), 함량과 단위(이 예제의 역량 질문이 쓰지 않음)"@ko ;
+    drug:key drug:ingredientName ;
+    drug:nameProperty drug:ingredientName ;
+    drug:matchRule "성분명을 NFC로 고르고 앞뒤 빈칸을 뗀 뒤, 성분 매핑표에 approved 행이 있으면 대표 성분명으로 바꿈. 바꾼 이름이 같으면 같은 성분"@ko ;
+    drug:nameSteps '["nfc", "strip", ["table_map", "maps/ingredient_name.ttl"]]' ;
+    drug:source "RDB" ;
+    drug:inGraph false ;
+    drug:competencyQuestion "CQ-01" , "CQ-02" , "CQ-06" .
+
+drug:EfficacyGroup a owl:Class ;
+    rdfs:label "효능군"@ko ; drug:graphName "EfficacyGroup" ;
+    rdfs:comment "안전상비의약품을 나눈 효능군 하나(해열진통제, 감기약, 소화제, 파스)"@ko ;
+    drug:scopeIncludes "코드 목록 drug:EfficacyGroupScheme 의 4가지"@ko ;
+    drug:scopeExcludes "e약은요 본문의 약 종류 낱말(진해거담제, 소염진통제 등) 가운데 4가지에 짝짓지 않은 것"@ko ;
+    drug:key drug:groupName ;
+    drug:nameProperty drug:groupName ;
+    drug:nodeMadeBy "코드 목록" ; drug:codeList drug:EfficacyGroupScheme ;
+    drug:source "코드 목록" ;
+    drug:inGraph true ;
+    drug:competencyQuestion "CQ-02" , "CQ-06" .
+
+drug:AvoidTarget a owl:Class ;
+    rdfs:label "함께 쓰면 안 되는 것"@ko ; drug:graphName "AvoidTarget" ;
+    rdfs:comment "e약은요가 이 약과 함께 복용하지 말라고 적은 약, 성분, 음식 하나"@ko ;
+    drug:scopeIncludes "'~과 함께 복용하지 마십시오' 문장에 나열된 낱말 하나하나(예: 아세트아미노펜을 포함하는 다른 제품, 다른 감기약, 알코올)"@ko ;
+    drug:scopeExcludes "'의사 또는 약사와 상의하십시오'로 끝나는 상의 대상(금지가 아님), 이 약을 쓰면 안 되는 사람(drug:NoUseGroup)"@ko ;
+    drug:key drug:targetName ;
+    drug:nameProperty drug:targetName ;
+    drug:matchRule "낱말을 NFC로 고르고 앞뒤 빈칸을 떼고 빈칸 여럿을 하나로 줄인 뒤 같으면 같은 대상. 여러 품목이 같은 대상을 가리키면 노드 하나를 함께 씀"@ko ;
+    drug:nameSteps '["nfc", "strip", "collapse_spaces"]' ;
+    drug:source "문서:drug_guide" ;
+    drug:inGraph true ;
+    drug:competencyQuestion "CQ-02" .
+
+drug:NoUseGroup a owl:Class ;
+    rdfs:label "쓰면 안 되는 사람"@ko ; drug:graphName "NoUseGroup" ;
+    rdfs:comment "e약은요가 이 약을 쓰지 말라고 적은 사람이나 상태 하나"@ko ;
+    drug:scopeIncludes "'~은 이 약을 복용(사용)하지 마십시오' 문장의 대상(예: 만 7세 이하의 어린이, 30개월 이하의 유아)"@ko ;
+    drug:scopeExcludes "'의사 또는 약사와 상의하십시오' 대상, 사용 부위(눈 주위, 상처부위)"@ko ;
+    drug:key drug:noUseName ;
+    drug:nameProperty drug:noUseName ;
+    drug:matchRule "낱말을 NFC로 고르고 앞뒤 빈칸을 떼고 빈칸 여럿을 하나로 줄인 뒤 같으면 같은 대상. '만 7세 이하의 소아'와 '만 7세 이하의 어린이'처럼 낱말이 다르면 다른 노드로 남음(알려진 한계)"@ko ;
+    drug:nameSteps '["nfc", "strip", "collapse_spaces"]' ;
+    drug:source "문서:drug_guide" ;
+    drug:inGraph true ;
+    drug:competencyQuestion "CQ-03" .
+
+#################################################################
+# 관계
+# 관계마다 출발(rdfs:domain)과 도착(rdfs:range) Class 를 하나씩 적음(개념 규칙).
+# 반대 방향의 역량 질문은 검색기가 domain 과 range 를 읽어 거꾸로 걸어 답하므로 역관계는 두지 않음.
+#################################################################
+
+drug:hasIngredient a owl:ObjectProperty ; rdfs:label "성분"@ko ; drug:graphName "HAS_INGREDIENT" ;
+    rdfs:domain drug:Product ; rdfs:range drug:Ingredient ; drug:source "RDB" ; drug:inGraph false ;
+    rdfs:comment "품목에 든 성분. RDB ingredient 한 행이 관계 하나. 그래프에 두지 않고 검색기가 item_seq 로 조회함"@ko ;
+    drug:competencyQuestion "CQ-01" , "CQ-02" , "CQ-06" .
+
+drug:inGroup a owl:ObjectProperty ; rdfs:label "효능군"@ko ; drug:graphName "IN_GROUP" ;
+    rdfs:domain drug:Product ; rdfs:range drug:EfficacyGroup ; drug:source "매핑표:maps/product_group.ttl" ; drug:inGraph true ;
+    rdfs:comment "품목이 드는 효능군. 품목 효능군 매핑표로 채움(CP-03)"@ko ;
+    drug:competencyQuestion "CQ-02" , "CQ-06" .
+
+drug:avoidWith a owl:ObjectProperty ; rdfs:label "함께 쓰지 않음"@ko ; drug:graphName "AVOID_WITH" ;
+    rdfs:domain drug:Product ; rdfs:range drug:AvoidTarget ; drug:source "문서:drug_guide" ; drug:inGraph true ;
+    rdfs:comment "품목의 e약은요가 함께 복용하지 말라고 적은 대상. 같은 추출 청크의 품목에서 이음"@ko ;
+    drug:competencyQuestion "CQ-02" .
+
+drug:notFor a owl:ObjectProperty ; rdfs:label "쓰면 안 되는 사람"@ko ; drug:graphName "NOT_FOR" ;
+    rdfs:domain drug:Product ; rdfs:range drug:NoUseGroup ; drug:source "문서:drug_guide" ; drug:inGraph true ;
+    rdfs:comment "품목의 e약은요가 쓰지 말라고 적은 사람이나 상태. 같은 추출 청크의 품목에서 이음"@ko ;
+    drug:competencyQuestion "CQ-03" .
+
+drug:refersToGroup a owl:ObjectProperty ; rdfs:label "가리키는 효능군"@ko ; drug:graphName "REFERS_TO_GROUP" ;
+    rdfs:domain drug:AvoidTarget ; rdfs:range drug:EfficacyGroup ; drug:source "매핑표:maps/group_word.ttl" ; drug:inGraph true ;
+    rdfs:comment "함께 쓰면 안 되는 대상의 낱말 속에 든 효능군. 효능군 낱말 매핑표의 낱말을 찾아 이음(CP-04)"@ko ;
+    drug:competencyQuestion "CQ-02" .
+
+#################################################################
+# 속성
+#################################################################
+
+drug:itemSeq a owl:DatatypeProperty ; rdfs:label "품목기준코드"@ko ; drug:graphName "item_seq" ;
+    rdfs:domain drug:Product ; rdfs:range xsd:string ;
+    rdfs:comment "식약처가 품목마다 매긴 9자리 코드(예: 196800036). RDB 세 테이블의 item_seq 와 e약은요 출처 주소의 itemSeq 가 같은 값"@ko .
+drug:productName a owl:DatatypeProperty ; rdfs:label "제품명"@ko ; drug:graphName "product_name" ;
+    rdfs:domain drug:Product ; rdfs:range xsd:string ;
+    rdfs:comment "허가정보의 제품명(예: 타이레놀정500밀리그람(아세트아미노펜)(수출명:TylenolExtraStrengthCaplets))"@ko .
+drug:companyName a owl:DatatypeProperty ; rdfs:label "업체명"@ko ; drug:graphName "company_name" ;
+    rdfs:domain drug:Product ; rdfs:range xsd:string ; rdfs:comment "허가를 가진 업체 이름"@ko .
+drug:permitStatus a owl:DatatypeProperty ; rdfs:label "허가 상태"@ko ; drug:graphName "permit_status" ;
+    rdfs:domain drug:Product ; rdfs:range xsd:string ;
+    rdfs:comment "허가정보의 취소취하구분. NULL 이면 '정상'. 값은 코드 목록 drug:PermitStatusScheme 가운데 하나"@ko .
+drug:permitDate a owl:DatatypeProperty ; rdfs:label "허가일"@ko ; drug:graphName "permit_date" ;
+    rdfs:domain drug:Product ; rdfs:range xsd:date ; rdfs:comment "허가정보의 허가일"@ko .
+drug:inSafeList a owl:DatatypeProperty ; rdfs:label "안전상비약 목록에 있음"@ko ; drug:graphName "in_safe_list" ;
+    rdfs:domain drug:Product ; rdfs:range xsd:boolean ;
+    rdfs:comment "safe_drug_list 에 이 품목기준코드가 있으면 true"@ko .
+drug:storageText a owl:DatatypeProperty ; rdfs:label "저장방법"@ko ; drug:graphName "storage_text" ;
+    rdfs:domain drug:Product ; rdfs:range xsd:string ;
+    rdfs:comment "안전상비약 목록의 저장방법(예: 기밀용기, 실온(1~30℃)보관). e약은요 보관 절과 함께 답에 씀"@ko .
+drug:ingredientName a owl:DatatypeProperty ; rdfs:label "성분명"@ko ; drug:graphName "ingredient_name" ;
+    rdfs:domain drug:Ingredient ; rdfs:range xsd:string ; rdfs:comment "대표 성분명(성분 매핑표로 고른 뒤의 이름)"@ko .
+drug:groupName a owl:DatatypeProperty ; rdfs:label "효능군 이름"@ko ; drug:graphName "group_name" ;
+    rdfs:domain drug:EfficacyGroup ; rdfs:range xsd:string ;
+    rdfs:comment "효능군 코드값의 skos:notation"@ko .
+drug:targetName a owl:DatatypeProperty ; rdfs:label "대상 낱말"@ko ; drug:graphName "target_name" ;
+    rdfs:domain drug:AvoidTarget ; rdfs:range xsd:string ; rdfs:comment "본문에 적힌 그대로의 낱말(예: 아세트아미노펜을 포함하는 다른 제품)"@ko .
+drug:mentionsIngredient a owl:DatatypeProperty ; rdfs:label "가리키는 성분명"@ko ; drug:graphName "mentions_ingredient" ;
+    rdfs:domain drug:AvoidTarget ; rdfs:range xsd:string ;
+    rdfs:comment "대상 낱말 속에 든 대표 성분명. 성분 매핑표로 채우고, 검색기가 이 이름으로 RDB ingredient 를 조회함(CP-02). 성분이 RDB 에만 있어 관계 대신 속성으로 둠"@ko .
+drug:noUseName a owl:DatatypeProperty ; rdfs:label "대상 낱말"@ko ; drug:graphName "no_use_name" ;
+    rdfs:domain drug:NoUseGroup ; rdfs:range xsd:string ; rdfs:comment "본문에 적힌 그대로의 낱말(예: 만 7세 이하의 어린이)"@ko .
+
+#################################################################
+# 코드 목록 (분류 규칙)
+#################################################################
+
+drug:EfficacyGroupScheme a skos:ConceptScheme ; rdfs:label "안전상비의약품 효능군"@ko ;
+    rdfs:comment "안전상비의약품 지정 고시의 효능군 4가지. 상하위가 없어 skos:broader 를 쓰지 않음"@ko .
+drug:grp_pain a skos:Concept ; skos:inScheme drug:EfficacyGroupScheme ; skos:notation "해열진통제" ; skos:prefLabel "해열진통제"@ko .
+drug:grp_cold a skos:Concept ; skos:inScheme drug:EfficacyGroupScheme ; skos:notation "감기약" ; skos:prefLabel "감기약"@ko .
+drug:grp_digest a skos:Concept ; skos:inScheme drug:EfficacyGroupScheme ; skos:notation "소화제" ; skos:prefLabel "소화제"@ko .
+drug:grp_patch a skos:Concept ; skos:inScheme drug:EfficacyGroupScheme ; skos:notation "파스" ; skos:prefLabel "파스"@ko .
+
+drug:PermitStatusScheme a skos:ConceptScheme ; rdfs:label "허가 상태"@ko ;
+    rdfs:comment "permit_info.cancel_type. NULL 은 '정상'으로 읽음. 테이블 전체 조회로 확인(정상 9, 취하 2, 폐업 2)"@ko .
+drug:st_active a skos:Concept ; skos:inScheme drug:PermitStatusScheme ; skos:notation "정상" ; skos:prefLabel "정상"@ko .
+drug:st_withdrawn a skos:Concept ; skos:inScheme drug:PermitStatusScheme ; skos:notation "취하" ; skos:prefLabel "취하"@ko .
+drug:st_closed a skos:Concept ; skos:inScheme drug:PermitStatusScheme ; skos:notation "폐업" ; skos:prefLabel "폐업"@ko .
+
+#################################################################
+# 연결 지점 (동일 규칙과 분류 규칙이 원천을 넘는 자리)
+#################################################################
+
+drug:CP-01 a drug:CrossingPoint ; rdfs:label "품목기준코드"@ko ;
+    drug:competencyQuestion "CQ-02" , "CQ-03" , "CQ-05" , "CQ-06" ;
+    drug:fromSource "문서:drug_guide" ; drug:fromPlace "청크 메타데이터 item_seq(출처 주소의 itemSeq)" ;
+    drug:toSource "RDB" ; drug:toPlace "permit_info.item_seq, safe_drug_list.item_seq, ingredient.item_seq" ;
+    drug:matchKind "값 같음" ;
+    drug:lookupOrder "1. 질문의 제품명으로 RDB permit_info 에서 item_seq 를 찾음. 2. 같은 item_seq 의 품목 노드와 e약은요 청크를 그래프에서 찾음. 3. 필요하면 같은 item_seq 로 RDB 의 성분과 허가 상태를 읽음"@ko ;
+    drug:linkStatus "승인" .
+
+drug:CP-02 a drug:CrossingPoint ; rdfs:label "성분명"@ko ;
+    drug:competencyQuestion "CQ-01" , "CQ-02" ;
+    drug:fromSource "문서:drug_guide" ; drug:fromPlace drug:mentionsIngredient ;
+    drug:toSource "RDB" ; drug:toPlace "ingredient.ingredient_name" ;
+    drug:matchKind "매핑표" ; drug:matchTable drug:IngredientNameTable ;
+    drug:lookupOrder "1. 그래프의 대상 낱말에서 대표 성분명(mentions_ingredient)을 읽음. 2. 성분 매핑표에서 그 대표 이름으로 가는 approved 행의 fromValue 를 모두 모음(표기 변형). 3. RDB ingredient 에서 그 이름들 가운데 하나를 가진 item_seq 를 읽음"@ko ;
+    drug:linkStatus "승인" .
+
+drug:CP-03 a drug:CrossingPoint ; rdfs:label "품목 효능군"@ko ;
+    drug:competencyQuestion "CQ-02" , "CQ-06" ;
+    drug:fromSource "문서:drug_guide" ; drug:fromPlace drug:itemSeq ;
+    drug:toSource "코드 목록" ; drug:toPlace drug:groupName ;
+    drug:matchKind "매핑표" ; drug:matchTable drug:ProductGroupTable ;
+    drug:lookupOrder "1. 품목 노드의 item_seq 로 품목 효능군 매핑표의 행을 찾음. 2. 짝지은 효능군 노드로 이음"@ko ;
+    drug:linkStatus "승인" .
+
+drug:CP-04 a drug:CrossingPoint ; rdfs:label "효능군 낱말"@ko ;
+    drug:competencyQuestion "CQ-02" ;
+    drug:fromSource "문서:drug_guide" ; drug:fromPlace drug:targetName ;
+    drug:toSource "코드 목록" ; drug:toPlace drug:groupName ;
+    drug:matchKind "매핑표" ; drug:matchTable drug:GroupWordTable ;
+    drug:lookupOrder "1. 함께 쓰면 안 되는 대상 낱말에서 효능군 낱말 매핑표의 낱말을 긴 이름부터 찾음. 2. 찾은 효능군 노드로 이음. 3. 그 효능군의 다른 품목을 읽음"@ko ;
+    drug:linkStatus "승인" .
+
+drug:CP-05 a drug:CrossingPoint ; rdfs:label "목록 품목과 현행 품목"@ko ;
+    drug:competencyQuestion "CQ-04" ;
+    drug:fromSource "RDB" ; drug:fromPlace "safe_drug_list.item_seq" ;
+    drug:toSource "현행 허가 품목(자료 없음)" ; drug:toPlace drug:itemSeq ;
+    drug:matchKind "값 같음" ;
+    drug:lookupOrder "목록의 타이레놀 계열 4품목은 취하 또는 폐업한 품목기준코드를 가리킴. 같은 이름의 현행 품목(예: 202106092)은 다른 코드와 다른 업체로 허가됨. 두 코드를 잇는 자료가 원천에 없어 잇지 않음"@ko ;
+    drug:linkStatus "끊김" .
