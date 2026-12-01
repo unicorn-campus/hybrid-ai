@@ -5,12 +5,15 @@
 
 ## 1. 실행
 
-ontology-simple 폴더에서 실행함. 가상환경은 기존 온톨로지 예제의 것을 씀.
+ontology-simple 폴더에서 실행함. 가상환경은 기존 온톨로지 예제의 것을 씀.  
+질문은 직접 넣지 않고 평가 문항 번호(`--qid`, E01 ~ E13)로 고름. 문항과 기대 답은 `data/eval_questions.json`에 있음.
 
 ```
-../ontology/.venv/Scripts/python.exe retriever/search_drug.py "판콜에이내복액과 함께 먹으면 안 되는 상비약은?"
+../ontology/.venv/Scripts/python.exe retriever/search_drug.py --qid E03
 ../ontology/.venv/Scripts/python.exe retriever/search_drug.py --eval
 ```
+
+- `--qid`: 그 문항 하나를 돌리고 끝에 기대 답과 견준 채점 줄(`[채점] … -> 맞음`)을 찍음. 대소문자는 가리지 않음  
 
 - 필요한 것: 인덱서로 적재한 Neo4j 그래프, 실행 중인 RDB(`rdb/compose.yml`, localhost:5433), `secrets/.env`의 Groq와 Cohere 키  
 - 질문마다 기록(JSON)이 `data/logs/`에 남음. `--eval`은 `data/eval_questions.json` 전체를 돌려 `data/eval_result.md`를 씀  

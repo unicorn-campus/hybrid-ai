@@ -1,7 +1,7 @@
 """안전상비의약품 검색기. 질문을 역량 질문 하나에 맞추고, 그 질문의 지식 경로대로 근거를 모아 답함.
 
 실행(ontology-simple 폴더에서):
-  ../ontology/.venv/Scripts/python.exe retriever/search_drug.py "판콜에이내복액과 함께 먹으면 안 되는 상비약은?"
+  ../ontology/.venv/Scripts/python.exe retriever/search_drug.py --qid E03   평가 문항 하나(E01 ~ E13, data/eval_questions.json)를 돌림
   ../ontology/.venv/Scripts/python.exe retriever/search_drug.py --eval      평가 문항 전체를 돌려 data/eval_result.md 를 씀
 
 단계 4개: R1 질문 읽기 -> R2 키 찾기 -> R3 근거 모으기 -> R4 답 만들기. 순서는 answer_question 이 정함.
@@ -317,20 +317,25 @@ def run_eval(t: Tools, cqs: dict) -> None:
 
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
-    ap = argparse.ArgumentParser(description="안전상비의약품 검색기")
-    ap.add_argument("question", nargs="?", help="질문")
+    items = {it["id"]: it for it in json.loads((DATA / "eval_questions.json").read_text(encoding="utf-8"))}
+    ap = argparse.ArgumentParser(description="안전상비의약품 검색기. 질문은 평가 문항 번호로 고름")
+    ap.add_argument("--qid", type=str.upper, choices=sorted(items), metavar="QID", help=f"평가 문항 번호({min(items)} ~ {max(items)})")
     ap.add_argument("--eval", action="store_true", help="평가 문항 전체를 돌림")
     args = ap.parse_args()
-    if not args.question and not args.eval:
-        ap.error("질문이나 --eval 이 필요함")
+    if not args.qid and not args.eval:
+        ap.error(f"--qid({min(items)} ~ {max(items)})나 --eval 이 필요함")
     t, cqs = Tools(), read_cq_table()
     if args.eval:
         return run_eval(t, cqs)
-    rec = answer_question(args.question, t, cqs)
+    it = items[args.qid]
+    print(f"[{it['id']}] {it['question']}")
+    rec = answer_question(it["question"], t, cqs)
     print(f"[역량 질문] {rec['cq']} ({rec['경로']})  읽은 값: {rec['읽은 값']}")
     for step in rec["조회"]:
         print(f"[조회] {step['종류']} {step['조회']} -> {step['행 수']}행")
     print(f"[답 품목] {rec['답 품목']} {rec['답 값'] or ''}\n[근거 청크] {rec['근거 청크']}\n\n{rec['답']}\n\n({rec['걸린 시간(초)']}초, LLM {rec['LLM 호출']}번)")
+    exp, got, ok = judge(it, rec)
+    print(f"[채점] 기대 {exp} / 결과 {got} -> {'맞음' if ok else '틀림'}")
 
 
 if __name__ == "__main__":

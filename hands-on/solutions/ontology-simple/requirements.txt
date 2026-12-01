@@ -13,3 +13,5 @@ python-dotenv==1.2.3
 # Turtle 읽기와 검사 틀(SHACL) 실행
 rdflib==7.6.0
 pyshacl==0.40.2
+# 검색기의 RDB(PostgreSQL) 읽기 전용 조회
+psycopg[binary]==3.3.6
