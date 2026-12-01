@@ -39,7 +39,7 @@ drug:matchRule a owl:AnnotationProperty ; rdfs:label "맞추는 규칙"@ko ;
 drug:nameSteps a owl:AnnotationProperty ; rdfs:label "대표 이름 단계 목록"@ko ;
     rdfs:comment "drug:matchRule 을 도구가 그대로 실행할 수 있게 적은 JSON 목록. 쓸 수 있는 단계: nfc, strip, collapse_spaces, [table_map, 매핑표 파일]. table_map 은 매핑표에 approved 행이 있으면 짝지은 값으로 바꾸고 없으면 그대로 둠. 앞에서부터 차례로 적용함"@ko .
 drug:fill a owl:AnnotationProperty ; rdfs:label "채우는 방법"@ko ;
-    rdfs:comment "문서 Shape 의 속성과 관계를 채우는 방법. '코드 목록', '메타데이터', '매핑표', 'LLM 추출' 가운데 하나"@ko .
+    rdfs:comment "문서 Shape 의 속성과 관계를 채우는 방법. '코드 목록', '메타데이터', '매핑표', 'LLM 추출' 가운데 하나. 키 속성에 적은 값은 그 클래스의 노드를 만드는 원천도 정함"@ko .
 drug:fillNote a owl:AnnotationProperty ; rdfs:label "채우는 방법 설명"@ko ;
     rdfs:comment "코드 목록, 메타데이터, 매핑표로 채울 때 어느 칸이나 어느 표에서 읽는지"@ko .
 drug:fillTable a owl:AnnotationProperty ; rdfs:label "찾는 매핑표"@ko ;
@@ -49,10 +49,10 @@ drug:matchOrder a owl:AnnotationProperty ; rdfs:label "찾는 순서"@ko ;
 drug:pruneIfMissing a owl:AnnotationProperty ; rdfs:label "값이 빠지면 노드를 지움"@ko ;
     rdfs:comment "LLM 추출 속성에 true 로 달면 문서 GraphSchema 에 EXISTENCE 제약이 생기고, 그 값이 빠진 노드를 가지치기로 지움"@ko .
 drug:keyOrder a owl:AnnotationProperty ; rdfs:label "키 순서"@ko ; rdfs:comment "Shape 안에서 키 속성의 순서(0부터)"@ko .
-drug:nodeMadeBy a owl:AnnotationProperty ; rdfs:label "노드를 만드는 단계"@ko ;
-    rdfs:comment "'코드 목록'(SKOS 코드값에서 만듦) 또는 '채우는 단계'(문서 메타데이터에서 만듦). LLM 은 이 클래스의 노드를 만들지 않음"@ko .
+# 노드를 만드는 원천은 따로 적지 않음. 키 속성(drug:keyOrder 0)의 drug:fill 이 정함:
+#   'LLM 추출'이면 LLM 이, '메타데이터'면 청크 메타데이터로, '코드 목록'이면 drug:codeList 의 코드값으로 노드를 만듦
 drug:codeList a owl:AnnotationProperty ; rdfs:label "만드는 코드 목록"@ko ;
-    rdfs:comment "drug:nodeMadeBy 가 '코드 목록'일 때 노드를 만드는 skos:ConceptScheme"@ko .
+    rdfs:comment "키 속성의 drug:fill 이 '코드 목록'인 클래스의 노드를 만드는 skos:ConceptScheme"@ko .
 drug:lexical a owl:AnnotationProperty ; rdfs:label "인덱싱 기본 낱말"@ko ;
     rdfs:comment "true 이면 인덱싱 도구가 스스로 만드는 라벨이나 관계. 추출 대상이 아님"@ko .
 drug:table a owl:AnnotationProperty ; rdfs:label "읽는 테이블"@ko ;
@@ -144,7 +144,7 @@ drug:EfficacyGroup a owl:Class ;
     drug:scopeExcludes "e약은요 본문의 약 종류 낱말(진해거담제, 소염진통제 등) 가운데 4가지에 짝짓지 않은 것"@ko ;
     drug:key drug:groupName ;
     drug:nameProperty drug:groupName ;
-    drug:nodeMadeBy "코드 목록" ; drug:codeList drug:EfficacyGroupScheme ;
+    drug:codeList drug:EfficacyGroupScheme ;
     drug:source "코드 목록" ;
     drug:inGraph true ;
     drug:competencyQuestion "CQ-02" , "CQ-06" .

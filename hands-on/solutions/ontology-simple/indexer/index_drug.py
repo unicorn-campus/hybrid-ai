@@ -228,7 +228,7 @@ def fill_graph(onto: ot.Onto, classes: dict, shapes: dict, extracted: dict) -> d
     for chunk in extracted["targets"]:
         made = {}  # 이 청크에서 만든 노드: 라벨 -> 노드 목록
         for label, shape in shapes.items():
-            if shape["made_by"] == "채우는 단계":  # ② 청크 메타데이터로 노드를 만듦
+            if shape["key_fill"] == "메타데이터":  # ② 키를 메타데이터로 채우는 클래스는 청크 메타데이터로 노드를 만듦
                 props = {p["name"]: chunk[p["name"]] for p in shape["props"] if p["kind"] == "value" and p["fill"] == "메타데이터"}
                 made.setdefault(label, []).append({"id": f"{chunk['chunk_id']}:{label}", "label": label, "props": props, "from_chunk": None})
         for i, n in enumerate(extracted["nodes"][chunk["chunk_id"]]):  # LLM 이 뽑은 노드

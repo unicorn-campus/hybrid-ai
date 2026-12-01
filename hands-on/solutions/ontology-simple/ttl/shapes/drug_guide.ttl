@@ -18,7 +18,7 @@ drug:doc_drug_guide a drug:DocumentKind ;
 
 drug:drug_guide_ProductShape a sh:NodeShape ;
     sh:targetClass drug:Product ;
-    drug:nodeMadeBy "채우는 단계" ;
+    # 키(item_seq)의 drug:fill 이 메타데이터라 LLM 이 아니라 4단계 채우기가 청크 메타데이터로 노드를 만듦
     sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
     sh:property [ sh:path drug:itemSeq ; sh:datatype xsd:string ; sh:order 0 ; drug:keyOrder 0 ;
             drug:fill "메타데이터" ; drug:fillNote "청크 메타데이터 item_seq(머리말 출처 주소의 itemSeq)" ] ,
@@ -52,7 +52,7 @@ drug:drug_guide_NoUseGroupShape a sh:NodeShape ;
 
 drug:drug_guide_EfficacyGroupShape a sh:NodeShape ;
     sh:targetClass drug:EfficacyGroup ;
-    drug:nodeMadeBy "코드 목록" ;
+    # 키(group_name)의 drug:fill 이 코드 목록이라 4단계 채우기가 코드값으로 노드를 만듦
     sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
     sh:property [ sh:path drug:groupName ; sh:datatype xsd:string ; sh:order 0 ; drug:keyOrder 0 ;
             drug:fill "코드 목록" ; drug:fillNote "drug:EfficacyGroupScheme 의 skos:notation 4가지. 인덱서가 시작할 때 4개 노드를 만듦" ] .

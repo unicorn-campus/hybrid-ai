@@ -83,9 +83,9 @@ def read_shapes(onto: Onto) -> dict:
                 "description": str(_one(g, node, SH.description) or ""),
                 "table": _one(g, node, DRUG.fillTable),
                 "longest_first": _one(g, node, DRUG.matchOrder) is not None,
-                "prune": _one(g, node, DRUG.pruneIfMissing) is not None,
+                "prune": _one(g, node, DRUG.pruneIfMissing) is not None, "key": _one(g, node, DRUG.keyOrder) is not None,
             })
-        shapes[label] = {"props": props, "made_by": str(_one(onto.shapes, shape, DRUG.nodeMadeBy) or "")}
+        shapes[label] = {"props": props, "key_fill": next((p["fill"] for p in props if p["key"]), "")}  # 노드를 만드는 원천
     return shapes
 
 
