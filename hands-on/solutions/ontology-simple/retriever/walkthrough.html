@@ -1,0 +1,537 @@
+<title>온톨로지 검색기 따라가기</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work-ish learning: 교육생이 강의 중에 한 걸음씩 따라가는 해설 도구
+   IDEA 지하철 노선도. 원천 다섯 곳이 노선(차선), 조회 한 번이 역, 연결 지점(CP)이 환승역, 질문이 열차
+   PICTURE 차선 5개와 단계 R1 ~ R4 칸 위에 그린 노선도. 빨간 열차가 실제 실행 기록대로 역을 옮겨 다님
+   COLOUR 흰 바탕, 먹색 글자, 열차와 끊김은 카민 빨강, 온톨로지 차선은 프러시안 파랑, 원천마다 옅은 색 띠
+   TYPE IBM Plex Sans KR(제목과 본문), IBM Plex Mono(코드와 값)
+   LAYOUT 노트북: 제목 줄과 문항 고르기, 그 아래 노선도 전체 폭, 아래에 설명과 확대 그림 두 칸. 폰: 한 칸으로 쌓음 */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e8eaf0);--mute:light-dark(#596070,#9ba2b1);
+--rule:light-dark(#e2e5eb,#272c36);--card:light-dark(#f7f8fa,#161a21);
+--red:light-dark(#c1121f,#ff5c66);--redbg:light-dark(#fde8ea,#3a1418);
+--blue:light-dark(#0b4f8a,#72b4ff);--bluebg:light-dark(#e6eff9,#11253d);
+--green:light-dark(#1b7350,#62d4a4);--amber:light-dark(#9a5a00,#f2b552);--violet:light-dark(#57479a,#b6a9f2);
+--l-llm:light-dark(#f2f0f8,#1a1824);--l-code:light-dark(#fafafa,#14171d);--l-onto:light-dark(#e7f0fa,#10243a);
+--l-graph:light-dark(#e9f5ee,#0f2a1f);--l-rdb:light-dark(#fbf2e4,#2b2112)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.08;letter-spacing:-.02em;margin:0 0 6px;font-weight:700}
+h2{font-size:22px;line-height:1.25;margin:0 0 10px;letter-spacing:-.01em}
+.lead{color:var(--mute);margin:0;max-width:62ch}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 32px;align-items:end}
+.pick{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.tab{font:inherit;font-size:15px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);border-radius:10px;padding:8px 14px;cursor:pointer;min-height:44px;text-align:left;line-height:1.25}
+.tab b{display:block;font-size:13px;color:var(--mute);font-weight:600}
+.tab[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.tab:hover{border-color:var(--mute)}
+.qline{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:18px;padding-top:16px;border-top:1px solid var(--rule)}
+.q{font-size:clamp(19px,2.2vw,24px);font-weight:600;letter-spacing:-.01em}
+.chip{display:inline-block;font-size:13px;font-weight:600;border-radius:999px;padding:3px 10px;background:var(--card);border:1px solid var(--rule);white-space:nowrap}
+.chip.cq{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.switch{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:15px;cursor:pointer;user-select:none}
+.switch input{appearance:none;width:46px;height:26px;border-radius:999px;background:var(--rule);position:relative;cursor:pointer;margin:0;transition:background .2s}
+.switch input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--bg);transition:left .2s}
+.switch input:checked{background:var(--blue)}
+.switch input:checked::after{left:23px}
+.switch input:disabled{opacity:.4;cursor:not-allowed}
+.switch small{color:var(--mute);font-size:13px;display:block}
+.fig{position:relative;height:clamp(330px,40vw,430px);margin-top:16px;border:1px solid var(--rule);border-radius:14px;overflow:hidden;background:var(--bg)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font-family:"IBM Plex Sans KR",sans-serif}
+.ctrl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
+.btn{font:inherit;font-size:15px;font-weight:600;border:1px solid var(--rule);background:var(--bg);color:var(--ink);border-radius:10px;min-height:44px;padding:0 16px;cursor:pointer}
+.btn:hover{border-color:var(--mute)}
+.btn.play{background:var(--red);border-color:var(--red);color:#fff;min-width:110px}
+.btn:disabled{opacity:.35;cursor:default}
+.count{font-variant-numeric:tabular-nums;color:var(--mute);font-size:15px;margin-left:4px}
+.dots{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.dots button{width:22px;height:22px;border-radius:50%;border:1px solid var(--rule);background:var(--bg);color:var(--mute);font:600 11px/1 "IBM Plex Mono",monospace;cursor:pointer;padding:0}
+.dots button.on{background:var(--red);border-color:var(--red);color:#fff}
+.dots button.done{background:var(--card);color:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--mute);margin-top:10px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid var(--ink);background:var(--bg)}
+.legend i.cur{background:var(--red);border-color:var(--red)}
+.legend i.off{border-style:dashed;border-color:var(--mute)}
+.legend i.cp{border-radius:4px;width:30px;height:16px;border-width:1.5px}
+.detail{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:20px;margin-top:20px}
+.card{border:1px solid var(--rule);border-radius:14px;padding:20px 22px;background:var(--bg)}
+.stage{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.stage .st{font:600 13px/1 "IBM Plex Mono",monospace;background:var(--ink);color:var(--bg);border-radius:6px;padding:5px 8px}
+.stage .ln{font-size:13px;font-weight:600;border-radius:6px;padding:4px 8px}
+.say{margin:0 0 14px}
+.vals{list-style:none;margin:0 0 14px;padding:12px 14px;background:var(--card);border-radius:10px;font:14px/1.6 "IBM Plex Mono",monospace;overflow-wrap:anywhere}
+.vals li+li{margin-top:4px}
+.code{font-size:14px;color:var(--mute)}
+.code code{font-family:"IBM Plex Mono",monospace;color:var(--ink);font-size:14px;overflow-wrap:anywhere}
+.offnote{border-left:3px solid var(--red);background:var(--redbg);padding:8px 12px;border-radius:0 8px 8px 0;margin:0 0 14px;font-size:15px}
+.terms{display:flex;flex-direction:column;gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid var(--rule)}
+.terms .t{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 10px;font-size:15px;align-items:baseline}
+.terms .t b{background:var(--bluebg);color:var(--blue);border-radius:6px;padding:1px 8px;font-size:14px;white-space:nowrap}
+.inset h3{font-size:15px;margin:0 0 12px;color:var(--mute);font-weight:600}
+.json{font:14px/1.7 "IBM Plex Mono",monospace;background:var(--card);border-radius:10px;padding:12px 14px;overflow-x:auto;white-space:pre}
+.json .k{color:var(--blue)}.json .v{color:var(--red)}
+.rows{display:flex;flex-direction:column;gap:6px}
+.row{display:grid;grid-template-columns:max-content minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 12px;border:1px solid var(--rule);border-radius:10px;font-size:15px;animation:pop .35s both}
+.row code{font:600 13px "IBM Plex Mono",monospace;color:var(--mute)}
+.row.pick{border-color:var(--red);box-shadow:inset 3px 0 0 var(--red)}
+.row.self{opacity:.5;text-decoration:line-through}
+.row .s{font-size:13px;font-weight:600;white-space:nowrap}
+.row .s.bad{color:var(--red)}.row .s.ok{color:var(--green)}
+.fan{display:grid;grid-template-columns:minmax(0,.9fr) auto minmax(0,1.3fr);gap:10px;align-items:center}
+.node{border:2px solid var(--ink);border-radius:12px;padding:8px 10px;font-size:14px;line-height:1.35;background:var(--bg);animation:pop .35s both}
+.node small{display:block;color:var(--mute);font-size:13px}
+.node.g{border-color:var(--green)}.node.o{border-color:var(--blue)}.node.r{border-color:var(--amber)}
+.node.hl{box-shadow:0 0 0 3px var(--redbg);border-color:var(--red)}
+.node.dim{opacity:.45}
+.edge{font:600 13px "IBM Plex Mono",monospace;color:var(--green);text-align:center;white-space:nowrap}
+.edge::after{content:"";display:block;height:2px;background:currentColor;margin-top:4px}
+.kids{display:flex;flex-direction:column;gap:6px}
+.tree{display:flex;flex-direction:column;align-items:flex-start;gap:0}
+.tree .up{font:600 13px "IBM Plex Mono",monospace;color:var(--blue);padding:4px 0 4px 18px;border-left:2px solid var(--blue);margin-left:18px}
+.tree .node{min-width:min(100%,300px)}
+.syn{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.cluster{border:2px dashed var(--blue);border-radius:16px;padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cluster .lab{width:100%;font-size:13px;color:var(--blue);font-weight:600}
+.pill{border-radius:999px;padding:5px 12px;font-size:15px;border:1.5px solid var(--blue);background:var(--bg);animation:pop .35s both}
+.pill.pref{background:var(--blue);color:#fff}
+.pill.ask{border-color:var(--red);box-shadow:0 0 0 3px var(--redbg)}
+.pill.dim{opacity:.4}
+.mapt{width:100%;border-collapse:collapse;font-size:14px}
+.mapt th{text-align:left;font-size:13px;color:var(--mute);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--rule)}
+.mapt td{padding:7px 8px;border-bottom:1px solid var(--rule)}
+.mapt tr.no td{color:var(--mute);text-decoration:line-through}
+.mapt .st{font:600 12px "IBM Plex Mono",monospace;white-space:nowrap}
+.answer{background:var(--card);border-radius:10px;padding:14px 16px;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
+.skip{border:2px dashed var(--rule);border-radius:12px;padding:16px;color:var(--mute)}
+.note{font-size:14px;color:var(--mute);margin-top:10px}
+.scroll{overflow-x:auto}
+.glos{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:12px}
+.g{border:1px solid var(--rule);border-radius:12px;padding:14px 16px;transition:border-color .2s,background .2s}
+.g h4{margin:0 0 4px;font-size:16px}
+.g h4 span{font:400 13px "IBM Plex Mono",monospace;color:var(--mute);margin-left:6px}
+.g p{margin:0;font-size:15px}
+.g .ex{color:var(--mute);font-size:14px;margin-top:6px}
+.g.on{border-color:var(--blue);background:var(--bluebg)}
+.foot{font-size:13px;color:var(--mute);border-top:1px solid var(--rule)}
+@keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes ring{0%{r:13;opacity:.6}100%{r:26;opacity:0}}
+.ring{animation:ring 1.4s ease-out infinite}
+@media (max-width:760px){.top{grid-template-columns:minmax(0,1fr)}.pick{justify-content:flex-start}.detail{grid-template-columns:minmax(0,1fr)}.switch{margin-left:0}.dots{margin-left:0;width:100%}}
+@media (max-width:560px){.fan{grid-template-columns:minmax(0,1fr)}.edge::after{display:none}.card{padding:16px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.vterms,#vcover{display:none}
+/* 영상 모드(#video-e04 등): 1280x720 한 화면에 노선도, 설명, 확대 그림을 모두 담음. 녹화 스크립트가 __seek(t)로 장면을 고름 */
+body.video{width:1280px;height:720px;overflow:hidden;position:relative}
+.video *{animation:none!important;transition:none!important}
+.video .band{padding:20px 36px}
+.video .band~.band{display:none}
+.video .lead,.video #pick,.video .ctrl,.video .legend,.video .switch small{display:none}
+.video h1{font-size:18px;color:var(--mute);margin:0}
+.video .top{display:block}
+.video .qline{margin-top:4px;padding-top:0;border:0;flex-wrap:nowrap}
+.video .q{font-size:24px;white-space:nowrap}
+.video .switch{margin-left:16px;white-space:nowrap}
+.video .vterms{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end}
+.vterms b{background:var(--bluebg);color:var(--blue);border-radius:6px;padding:3px 9px;font-size:14px;white-space:nowrap}
+.video .fig{height:300px;margin-top:10px}
+.video .detail{margin-top:12px;gap:14px;height:292px;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+.video .card{padding:14px 18px;overflow:hidden}
+.video .terms{display:none}
+.video h2{font-size:20px;margin-bottom:6px}
+.video .say{font-size:15px;line-height:1.5;margin-bottom:8px}
+.video .vals{font-size:13px;padding:7px 10px;margin-bottom:6px;line-height:1.5}
+.video .code{font-size:13px}.video .code code{font-size:13px}
+.video .offnote{margin-bottom:8px;padding:5px 10px;font-size:14px}
+.video .rows{gap:3px}.video .row{padding:2px 10px;font-size:14px}
+.video .inset h3{margin-bottom:8px}
+.video .note{margin-top:6px;font-size:13px}
+.video .json{font-size:13px;line-height:1.5;padding:8px 12px}
+.video .answer{font-size:14px;padding:10px 12px}
+.video .node{padding:5px 8px;font-size:13px}
+.video .mapt td{padding:5px 8px}
+.video #vcover:not([hidden]){display:grid;place-items:center;position:absolute;inset:0;background:var(--bg);z-index:5;text-align:center;padding:60px}
+#vcover h2{font-size:44px;line-height:1.15;margin:14px 0 10px}
+#vcover p{font-size:22px;margin:6px 0;color:var(--mute)}
+#vcover p.q{color:var(--ink);font-weight:600;font-size:28px}
+#vcover ul{list-style:none;padding:0;margin:18px 0 0;font-size:24px;line-height:1.7}
+#vcover li b{color:var(--red)}
+</style>
+
+<div class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>온톨로지 검색기 따라가기</h1>
+      <p class="lead">질문 하나가 검색기 안에서 어느 원천을 몇 번 건너 답이 되는지, 실제 실행 기록 그대로 한 걸음씩 보여 줌. 역은 조회 한 번, 환승역은 연결 지점(CP)임.</p>
+    </div>
+    <div class="pick" id="pick"></div>
+  </div>
+  <div class="qline">
+    <span class="chip cq" id="qcq">CQ-02</span>
+    <span class="q" id="qtext">「타이레놀이랑 같이 먹으면 안 되는 상비약?」</span>
+    <label class="switch" for="expand"><input type="checkbox" id="expand" checked><span>온톨로지 넓히기 <b id="exlab">켬</b><small id="exnote">--no-expand 로 끈 실행과 견줌</small></span></label>
+    <div class="vterms" id="vterms"></div>
+  </div>
+  <div id="vcover" hidden></div>
+
+  <div class="fig" id="fig"><svg id="map" role="img" aria-label="검색기 노선도"></svg></div>
+
+  <div class="ctrl">
+    <button class="btn" id="prev" aria-label="이전 걸음">◀ 이전</button>
+    <button class="btn play" id="play">▶ 재생</button>
+    <button class="btn" id="next" aria-label="다음 걸음">다음 ▶</button>
+    <button class="btn" id="reset">처음부터</button>
+    <span class="count" id="count">1 / 12</span>
+    <div class="dots" id="dots"></div>
+  </div>
+  <div class="legend">
+    <span><i class="cur"></i>지금 걸음(열차)</span>
+    <span><i></i>조회 한 번(역)</span>
+    <span><i class="off"></i>건너뜀 또는 넓히기 끔</span>
+    <span><i class="cp"></i>연결 지점(CP): 원천을 건너는 환승역</span>
+  </div>
+
+  <div class="detail">
+    <section class="card" aria-live="polite">
+      <div class="stage" id="stage"></div>
+      <h2 id="title"></h2>
+      <div id="offnote"></div>
+      <p class="say" id="say"></p>
+      <ul class="vals" id="vals"></ul>
+      <div class="code" id="code"></div>
+      <div class="terms" id="terms"></div>
+    </section>
+    <section class="card inset" id="inset"></section>
+  </div>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+  <h2>이 애니메이션에 나오는 교재 용어</h2>
+  <p class="lead">지금 걸음에서 쓰는 용어는 파랗게 켜짐. 정의는 교재 1 ~ 3장과 6장, 예는 상비약 예제(drug.ttl)에서 가져옴.</p>
+  <div class="glos" id="glos"></div>
+</div></div>
+
+<div class="band foot"><div class="wrap">
+  근거: <code>retriever/search_drug.py</code>(줄 번호는 2026-12-03 기준), <code>ttl/drug.ttl</code>, <code>ttl/maps/ingredient_name.ttl</code>,
+  실행 기록 <code>retriever/data/logs/</code>(2026-12-02 넓히기 켬과 끔 두 번의 평가 실행), 평가 결과 <code>eval_result.md</code>(15/15), <code>eval_result_no_expand.md</code>.
+  교육용 예제이며 의료 상담이 아님.
+</div></div>
+
+<script>
+{
+const LANES=[
+  {id:'llm',name:'LLM',sub:'Groq',c:'--violet',bg:'--l-llm'},
+  {id:'code',name:'검색기',sub:'search_drug.py',c:'--ink',bg:'--l-code'},
+  {id:'onto',name:'온톨로지',sub:'drug.ttl',c:'--blue',bg:'--l-onto'},
+  {id:'graph',name:'그래프',sub:'Neo4j',c:'--green',bg:'--l-graph'},
+  {id:'rdb',name:'RDB',sub:'PostgreSQL',c:'--amber',bg:'--l-rdb'}];
+const STAGES=[['R1','질문 읽기'],['R2','키 찾기'],['R3','근거 모으기'],['R4','답 만들기']];
+
+const TERMS={
+  cq:{n:'역량 질문',e:'Competency Question',d:'지식 구조가 반드시 답해야 하는 질문의 유형. 값이 들어갈 자리는 {빈칸}으로 둠.',x:'CQ-02 {제품}과 함께 먹으면 안 되는 상비약은 무엇인가?'},
+  route:{n:'지식 경로',e:'route',d:'그 질문의 답을 어디에서 어떻게 찾을지 정한 길. DB 조회, 문서 검색, DB와 문서의 조합 세 가지.',x:'CQ-02는 DB와 문서의 조합, CQ-03은 문서 검색'},
+  same:{n:'동일 규칙',e:'drug:key, drug:matchRule',d:'추론 규칙 하나. 식별 키 값이 같으면 하나의 개체로 묶음.',x:'품목기준코드(item_seq)가 같으면 RDB 행과 그래프 노드는 같은 품목'},
+  map:{n:'매핑표',e:'drug:MatchTable',d:'두 원천이 같은 대상을 서로 다른 이름이나 코드로 부를 때 그 짝을 줄마다 적은 표. 승인(approved)한 행만 씀.',x:'아세트아미노펜 과립, 아세트아미노펜 (미분화) → 아세트아미노펜'},
+  broader:{n:'분류 규칙: 상위 개념',e:'skos:broader',d:'「이 개념은 저 개념에 포함」을 적은 줄. 하위 분류를 상위 분류로도 찾게 함. 검색기는 거꾸로 따라 내려감.',x:'소염진통제 ⊃ 비스테로이드성 소염진통제(M01A) ⊃ 이부프로펜(M01AE01)'},
+  alt:{n:'동의어',e:'skos:prefLabel, skos:altLabel',d:'같은 개념의 대표 이름과 다른 이름. 질문의 말과 문서의 말이 다를 때 잇는 줄.',x:'임부(대표 이름) = 임산부 = 임신부'},
+  scheme:{n:'코드값 목록',e:'skos:ConceptScheme',d:'개념(skos:Concept)의 이름과 상하 관계를 정해 둔 묶음 하나. 검색기가 이 목록을 읽어 넓힘.',x:'약효 분류(DrugClassScheme), 복용 대상 사람(PersonScheme)'},
+  concept:{n:'개념 규칙',e:'rdfs:domain, rdfs:range',d:'추론 규칙 하나. 관계마다 출발 Class와 도착 Class를 하나씩 적어, 이어진 개체가 무엇인지 알게 함.',x:'AVOID_WITH: 상비약 품목 → 함께 쓰면 안 되는 것'},
+  inverse:{n:'역관(역관계)',e:'owl:inverseOf',d:'추론 규칙 하나. 한 방향 관계에서 반대 방향 관계를 이끌어 냄. 이 예제는 반대 이름을 두지 않고 검색기가 관계를 거꾸로 걸음.',x:'NOT_FOR는 품목 → 사람. 검색기는 사람 → 품목으로 걸음'},
+  cp:{n:'연결 지점',e:'CP, drug:CrossingPoint',d:'한 질문의 답이 한 원천에서 다른 원천으로 넘어가는 자리. 출발 자리, 도착 자리, 쓰는 매핑표, 연결 상태(승인, 확인 필요, 끊김)를 적음.',x:'CP-02 성분명: 그래프 mentions_ingredient → RDB ingredient.ingredient_name'},
+  classrel:{n:'Class와 관계',e:'owl:Class, owl:ObjectProperty',d:'Class는 공통 성질을 가진 개체의 종류, 관계는 Class끼리 이어지는 방식.',x:'Class: 상비약 품목, 함께 쓰면 안 되는 것, 쓰면 안 되는 사람'},
+  chunk:{n:'청크',e:'DrugChunk',d:'e약은요 복약 안내를 절 단위로 나눈 조각. 답에 붙이는 근거.',x:'199303108-S5: 타이레놀정500 문서의 S5 절'},
+  grounded:{n:'근거 기반 답',e:'grounded answer',d:'모은 근거에 적힌 내용만으로 답하고, 문서에서 온 내용에는 [청크ID]를 붙임.',x:'근거가 없으면 「근거에서 확인되지 않음」'}};
+
+const ROW=(s,n,o={})=>({s,n,...o});
+const ANS04='판콜에이내복액 – 아세트아미노펜을 포함하는 다른 제품[199303108-S5]\n어린이부루펜시럽(이부프로펜) – 다른 소염(항염)진통제[199303108-S5]\n어린이용타이레놀정 80 mg – 아세트아미노펜을 포함하는 다른 제품[199303108-S5]\n… (3품목 더)\n※ 허가 취하(폐업) 품목 기준 정보: … 현행 제품의 정보가 아닐 수 있음(연결 지점 CP-05 「목록 품목과 현행 품목」 끊김: …)\n※ 의료 상담이 아님. 복용 전 약사와 상의하세요.';
+
+const SC=[
+{id:'e01',tab:'E01 매핑표',sub:'가장 짧은 길',cq:'CQ-01',q:'아세트아미노펜이 든 상비약은 무엇인가?',noToggle:'이 문항은 스위치와 상관없음. 성분 매핑표는 늘 씀',
+ steps:[
+ {st:'R1',lane:'llm',tag:'역량 질문 맞추기',title:'LLM이 질문을 역량 질문 CQ-01에 맞춤',
+  say:'검색기는 질문을 바로 검색하지 않음. LLM에게 역량 질문 6개 목록을 주고 어느 유형인지와 빈칸 값을 JSON으로 받음. CQ-01의 지식 경로는 DB 조회이고, 제품명이 없어 R2 키 찾기는 건너뜀.',
+  vals:['CQ-01: 성분 {성분}이 포함된 상비약은 무엇인가?','지식 경로: DB 조회','빈칸 값: ingredient_name = 아세트아미노펜'],
+  code:'read_question() 136 ~ 156',terms:['cq','route'],inset:{t:'json',d:{cq:'CQ-01',product_name:'',ingredient_name:'아세트아미노펜',group_name:'',person_text:''}}},
+ {st:'R3',lane:'onto',tag:'성분 매핑표',title:'성분 매핑표에서 같은 성분의 표기를 모두 모음',cp:['CP-02','승인'],
+  say:'성분은 RDB에만 있음. 그런데 RDB는 같은 아세트아미노펜을 세 가지로 적음. drug.ttl의 연결 지점 CP-02가 가리키는 성분 매핑표에서, 대표 이름 아세트아미노펜으로 가는 approved 행의 표기를 모두 모음. needs_review 행은 쓰지 않음.',
+  vals:['쓰는 매핑표: 성분 매핑표(CP-02, 연결 상태 승인)','표기 변형: 아세트아미노펜, 아세트아미노펜 (미분화), 아세트아미노펜 과립'],
+  code:'variants() 93 ~ 96',terms:['map','cp'],inset:{t:'map'}},
+ {st:'R3',lane:'rdb',tag:'성분으로 품목 찾기',title:'RDB 성분표에서 세 표기 가운데 하나를 가진 품목 6건을 읽음',cp:['CP-02','승인'],
+  say:'CP-02의 도착 자리는 RDB ingredient.ingredient_name 칸. 세 표기 가운데 하나라도 가진 품목을 모두 읽음. 매핑표 없이 글자 그대로 찾았다면 196800036, 199303108, 199400202 세 품목만 나옴.',
+  vals:['도착 자리: ingredient.ingredient_name','결과: 6행'],
+  code:'items_by_names() 114 ~ 118',terms:['cp','map'],
+  inset:{t:'rows',h:'RDB ingredient 조회 결과 6행',rows:[ROW('196800036','판콜에이내복액',{tag:'아세트아미노펜'}),ROW('199303108','타이레놀정500밀리그람',{tag:'아세트아미노펜'}),ROW('199303109','어린이용타이레놀정80밀리그람',{tag:'과립',pick:1}),ROW('199400202','판피린티정',{tag:'아세트아미노펜'}),ROW('199402278','타이레놀정160밀리그람',{tag:'과립',pick:1}),ROW('199603002','어린이타이레놀현탁액',{tag:'(미분화)',pick:1})],note:'빨간 줄 3건은 매핑표가 있어야 찾히는 품목'}},
+ {st:'R4',lane:'rdb',tag:'제품명과 허가 상태',title:'답 품목의 제품명과 허가 상태를 읽음',cp:['CP-05','끊김'],
+  say:'목록의 타이레놀 계열 4품목은 허가가 취하되거나 폐업한 코드임. drug.ttl에서 CP-05(목록 품목과 현행 품목)의 연결 상태가 끊김이라, 검색기는 현행 제품 정보가 아닐 수 있다는 문장을 답에 붙임.',
+  vals:['CP-05 연결 상태: 끊김','같은 이름의 현행 품목(예: 202106092)과 잇는 자료가 원천에 없음'],
+  code:'make_answer() 273 ~ 276',terms:['cp'],
+  inset:{t:'rows',h:'RDB permit_info 6행',rows:[ROW('196800036','판콜에이내복액',{st:'정상'}),ROW('199303108','타이레놀정500밀리그람',{st:'취하'}),ROW('199303109','어린이용타이레놀정80밀리그람',{st:'폐업'}),ROW('199400202','판피린티정',{st:'정상'}),ROW('199402278','타이레놀정160밀리그람',{st:'폐업'}),ROW('199603002','어린이타이레놀현탁액',{st:'취하'})]}},
+ {st:'R4',lane:'llm',tag:'답 쓰기',title:'LLM이 모은 근거만으로 답 문장을 씀',
+  say:'답 후보 품목 6건은 코드가 정하고, 문장은 LLM이 씀. 이번 실행 기록의 문장에는 4품목만 적혔음. 문장에 품목이 빠질 수 있는 점이 이 방식의 한계라서, 평가는 문장이 아니라 코드가 정한 품목 목록으로 채점함.',
+  vals:['답 품목(코드가 정함): 6건','평가: 맞음(품목 목록 기준)'],
+  code:'make_answer() 281 ~ 292',terms:['grounded'],inset:{t:'answer',h:'끝에 붙는 안내 두 줄',text:'※ 허가 취하(폐업) 품목 기준 정보: 199303108 … 199603002 …. 현행 제품의 정보가 아닐 수 있음(연결 지점 CP-05 「목록 품목과 현행 품목」 끊김: …)\n※ 의료 상담이 아님. 복용 전 약사와 상의하세요.'}}
+ ]},
+
+{id:'e04',tab:'E04 상위 개념',sub:'세 갈래로 넓힘',cq:'CQ-02',q:'타이레놀이랑 같이 먹으면 안 되는 상비약?',
+ steps:[
+ {st:'R1',lane:'llm',tag:'역량 질문 맞추기',title:'LLM이 질문을 역량 질문 CQ-02에 맞춤',
+  say:'검색기는 질문을 바로 검색하지 않음. LLM에게 역량 질문 6개 목록을 주고 어느 유형인지와 빈칸 값을 JSON으로 받음. CQ-02의 지식 경로는 DB와 문서의 조합임.',
+  vals:['CQ-02: {제품}과 함께 먹으면 안 되는 상비약은 무엇인가?','지식 경로: DB와 문서의 조합','빈칸 값: product_name = 타이레놀'],
+  code:'read_question() 136 ~ 156',terms:['cq','route'],inset:{t:'json',d:{cq:'CQ-02',product_name:'타이레놀',ingredient_name:'',group_name:'',person_text:''}}},
+ {st:'R2',lane:'rdb',tag:'item_seq 찾기',title:'제품명으로 품목기준코드(item_seq)를 찾음',cp:['CP-01','승인'],
+  say:'제품명은 원천마다 길이가 달라 문서와 DB를 잇는 데는 쓰지 않음. drug.ttl의 동일 규칙은 「품목기준코드 값이 같으면 같은 품목」. 그래서 질문의 제품명은 RDB permit_info에서 품목기준코드(item_seq)를 얻는 데만 쓰고, 원천을 잇는 일은 코드로 함. 4건이 맞아 첫 건을 다음 걸음에 씀.',
+  vals:['조회: 제품명 \'타이레놀\' → item_seq','결과: 4행, 첫 건 199303108'],
+  code:'find_item() 162 ~ 170',terms:['same','cp'],
+  inset:{t:'rows',h:'RDB permit_info 4행',rows:[ROW('199303108','타이레놀정500밀리그람',{pick:1,tag:'다음 걸음에 씀'}),ROW('199303109','어린이용타이레놀정80밀리그람'),ROW('199402278','타이레놀정160밀리그람'),ROW('199603002','어린이타이레놀현탁액')]}},
+ {st:'R3',lane:'graph',tag:'금지 낱말 읽기',title:'그래프에서 AVOID_WITH 관계를 따라 금지 낱말 5개를 읽음',cp:['CP-01','승인'],
+  say:'같은 item_seq를 가진 그래프의 품목 노드로 건너감. 관계 AVOID_WITH는 출발이 상비약 품목, 도착이 「함께 쓰면 안 되는 것」이라고 drug.ttl에 적혀 있음(개념 규칙). 이 관계를 따라가면 e약은요 문서에서 뽑아 둔 낱말 5개가 나옴.',
+  vals:['조회: 품목의 AVOID_WITH 낱말 → 5행','낱말마다 인덱서가 적어 둔 속성: mentions_ingredient, mentions_class'],
+  code:'avoid_with() 188 ~ 190',terms:['concept','classrel'],
+  inset:{t:'fan',from:['상비약 품목','199303108'],edge:'AVOID_WITH',kids:[['아세트아미노펜을 포함하는 다른 제품','mentions_ingredient = 아세트아미노펜','hl'],['다른 소염(항염)진통제','mentions_class = 소염진통제','hl'],['알코올','',''],['바르비탈계 약물','',''],['삼환계 항우울제','','']],note:'빨간 테두리 두 낱말이 다음 갈래의 출발점. 나머지 셋은 상비약 품목이 아니어서 근거로만 보여 줌'}},
+ {st:'R3',lane:'onto',tag:'성분 매핑표',title:'갈래 ① 낱말 속 성분 이름을 표기 변형 3가지로 넓힘',cp:['CP-02','승인'],
+  say:'「아세트아미노펜을 포함하는 다른 제품」의 mentions_ingredient는 아세트아미노펜. RDB 성분표는 같은 성분을 「과립」, 「(미분화)」를 붙여 다르게 적음. 연결 지점 CP-02가 가리키는 성분 매핑표에서 approved 행만 모아 표기 변형을 만듦.',
+  vals:['출발 자리: mentions_ingredient(그래프)','표기 변형: 아세트아미노펜, 아세트아미노펜 (미분화), 아세트아미노펜 과립'],
+  code:'variants() 93 ~ 96',terms:['map','cp'],inset:{t:'map'}},
+ {st:'R3',lane:'rdb',tag:'성분으로 품목',title:'갈래 ① RDB 성분표에서 그 표기를 가진 품목 6건을 읽음',cp:['CP-02','승인'],
+  say:'CP-02의 도착 자리 ingredient.ingredient_name에서 세 표기 가운데 하나를 가진 품목을 모두 읽음. 물어본 타이레놀정500 자신도 여기 들어 있음.',
+  vals:['조회: 성분 아세트아미노펜의 품목 → 6행'],
+  code:'items_by_names() 114 ~ 118',terms:['cp','map'],
+  inset:{t:'rows',h:'RDB ingredient 6행',rows:[ROW('196800036','판콜에이내복액'),ROW('199303108','타이레놀정500밀리그람',{tag:'물어본 품목'}),ROW('199303109','어린이용타이레놀정80밀리그람'),ROW('199400202','판피린티정'),ROW('199402278','타이레놀정160밀리그람'),ROW('199603002','어린이타이레놀현탁액')]}},
+ {st:'R3',lane:'onto',tag:'약효 분류 펼치기',title:'갈래 ② 「소염진통제」를 하위 개념까지 펼침',cp:['CP-06','승인'],
+  say:'「다른 소염(항염)진통제」에는 성분 이름이 없어, 그래프만으로는 어린이부루펜시럽까지 갈 수 없음. drug.ttl의 약효 분류 코드값 목록에 「이 개념은 저 개념에 포함」(skos:broader)이 적혀 있어, 검색기가 그 줄을 거꾸로 따라 내려가 이부프로펜까지 이름을 모음.',
+  vals:['낱말의 mentions_class: 소염진통제(문서 말 「소염(항염)진통제」는 altLabel)','펼친 이름: 비스테로이드성 소염진통제, 소염진통제, 이부프로펜'],
+  code:'classes_to_ingredients() 106 ~ 112',terms:['broader','scheme','cp'],inset:{t:'tree'},
+  off:{broken:1,title:'넓히기를 끄면 펼치지 않고 빈 목록을 돌려줌',say:'expand가 거짓이면 classes_to_ingredients()가 바로 빈 목록을 돌려줌. 「소염진통제」라는 말은 있지만 어느 성분인지 알 길이 없음.',vals:['펼친 이름: (없음)'],inset:{t:'tree',off:1}}},
+ {st:'R3',lane:'rdb',tag:'분류로 품목',title:'갈래 ② 펼친 이름으로 RDB를 조회해 어린이부루펜시럽을 찾음',cp:['CP-06','승인'],
+  say:'이부프로펜은 RDB 성분표에 있는 이름. 그 이름을 가진 품목 1건, 198601920 어린이부루펜시럽이 나옴. 문서에도 그래프에도 없던 연결을 온톨로지의 분류 줄이 이어 줌.',
+  vals:['조회: 약효 분류 소염진통제의 하위 성분 [비스테로이드성 소염진통제, 소염진통제, 이부프로펜]의 품목 → 1행'],
+  code:'items_by_names() 114 ~ 118',terms:['cp','broader'],
+  inset:{t:'rows',h:'RDB ingredient 1행',rows:[ROW('198601920','어린이부루펜시럽',{pick:1,tag:'이부프로펜'})]},
+  off:{broken:1,title:'빈 목록으로 조회해 0행',say:'이름 목록이 비어 있어 어떤 품목도 나오지 않음. 어린이부루펜시럽이 답에서 빠짐.',vals:['조회: 약효 분류 소염진통제의 하위 성분 []의 품목 → 0행'],inset:{t:'rows',h:'RDB ingredient 0행',rows:[],note:'찾은 품목 없음'}}},
+ {st:'R3',lane:'graph',tag:'효능군 갈래',skip:1,title:'갈래 ③ 효능군 갈래는 이 문항에서 돌지 않음',cp:['CP-04','승인'],
+  say:'낱말이 「다른 감기약」처럼 효능군을 가리키면 REFERS_TO_GROUP(CP-04)과 IN_GROUP(CP-03)을 따라 같은 효능군의 품목을 읽음. 타이레놀의 금지 낱말 5개에는 효능군을 가리킨 낱말이 없어 건너뜀. 판콜에이내복액을 묻는 E03에서는 이 갈래가 돎.',
+  vals:['REFERS_TO_GROUP이 이어진 낱말: 0개'],
+  code:'avoid_with() 200 ~ 202, group_items() 120 ~ 123',terms:['cp','classrel'],inset:{t:'skip',text:'효능군을 가리킨 낱말이 없어 조회하지 않음'}},
+ {st:'R3',lane:'code',tag:'합치기',title:'세 갈래의 품목을 합치고 물어본 품목을 뺌',
+  say:'갈래마다 찾은 품목을 이유와 함께 모음. 199303108은 물어본 품목 자신이라 뺌. 7건에서 하나를 빼 6건이 됨.',
+  vals:['답 품목: 6건'],code:'avoid_with() 191 ~ 203',terms:[],
+  inset:{t:'rows',h:'모은 품목과 이유',rows:[ROW('196800036','판콜에이내복액',{tag:'성분'}),ROW('198601920','어린이부루펜시럽',{tag:'약효 분류',pick:1}),ROW('199303108','타이레놀정500밀리그람',{self:1,tag:'자기 자신'}),ROW('199303109','어린이용타이레놀정80밀리그람',{tag:'성분'}),ROW('199400202','판피린티정',{tag:'성분'}),ROW('199402278','타이레놀정160밀리그람',{tag:'성분'}),ROW('199603002','어린이타이레놀현탁액',{tag:'성분'})]},
+  off:{title:'두 갈래만 모여 5건이 됨',say:'분류 갈래가 아무것도 모으지 못해 성분 갈래의 6건만 남음. 자기 자신을 빼면 5건. 기대 답 6건과 달라 이 문항은 틀림.',vals:['답 품목: 5건(198601920 빠짐)'],
+   inset:{t:'rows',h:'모은 품목과 이유',rows:[ROW('196800036','판콜에이내복액',{tag:'성분'}),ROW('199303108','타이레놀정500밀리그람',{self:1,tag:'자기 자신'}),ROW('199303109','어린이용타이레놀정80밀리그람',{tag:'성분'}),ROW('199400202','판피린티정',{tag:'성분'}),ROW('199402278','타이레놀정160밀리그람',{tag:'성분'}),ROW('199603002','어린이타이레놀현탁액',{tag:'성분'})],note:'198601920 어린이부루펜시럽이 없음'}}},
+ {st:'R3',lane:'graph',tag:'근거 청크',title:'낱말이 나온 문서 조각 2개를 읽음',
+  say:'낱말 노드에서 FROM_CHUNK를 따라 그 품목 문서의 절을 찾음. 답에 붙일 근거임.',
+  vals:['청크 본문 → 2행: 199303108-S3, 199303108-S5'],code:'avoid_with() 190, chunks() 89 ~ 91',terms:['chunk'],
+  inset:{t:'fan',from:['함께 쓰면 안 되는 것','낱말 5개'],edge:'FROM_CHUNK',kids:[['199303108-S3','타이레놀정500 문서의 S3 절',''],['199303108-S5','타이레놀정500 문서의 S5 절','hl']]}},
+ {st:'R4',lane:'rdb',tag:'제품명과 허가 상태',title:'답 품목 코드를 제품명과 허가 상태로 바꿈',cp:['CP-05','끊김'],
+  say:'코드만으로는 사람이 읽기 어려워 RDB permit_info에서 제품명과 허가 상태를 읽음. 타이레놀 계열은 허가가 끝난 코드임. drug.ttl의 CP-05가 끊김이라 현행 제품 정보가 아닐 수 있다는 문장을 답에 붙임.',
+  vals:['조회: 답 품목의 제품명과 허가 상태 → 6행','CP-05 연결 상태: 끊김'],code:'make_answer() 273 ~ 291',terms:['cp','same'],
+  inset:{t:'rows',h:'RDB permit_info 6행',rows:[ROW('196800036','판콜에이내복액',{st:'정상'}),ROW('198601920','어린이부루펜시럽',{st:'정상'}),ROW('199303109','어린이용타이레놀정80밀리그람',{st:'폐업'}),ROW('199400202','판피린티정',{st:'정상'}),ROW('199402278','타이레놀정160밀리그람',{st:'폐업'}),ROW('199603002','어린이타이레놀현탁액',{st:'취하'})]},
+  off:{vals:['조회: 답 품목의 제품명과 허가 상태 → 5행','CP-05 연결 상태: 끊김'],inset:{t:'rows',h:'RDB permit_info 5행',rows:[ROW('196800036','판콜에이내복액',{st:'정상'}),ROW('199303109','어린이용타이레놀정80밀리그람',{st:'폐업'}),ROW('199400202','판피린티정',{st:'정상'}),ROW('199402278','타이레놀정160밀리그람',{st:'폐업'}),ROW('199603002','어린이타이레놀현탁액',{st:'취하'})]}}},
+ {st:'R4',lane:'llm',tag:'답 쓰기',title:'LLM이 모은 근거만으로 답을 씀',
+  say:'LLM에게는 모은 근거만 주고 근거에 없는 내용은 쓰지 말라고 지시함. 문서에서 온 내용에는 [청크ID]를 붙이고, 끝에 의료 상담이 아니라는 안내를 붙임.',
+  vals:['LLM 호출: 이 질문에 2번(R1, R4)','걸린 시간: 3.0초'],code:'make_answer() 281 ~ 292',terms:['grounded','chunk'],
+  inset:{t:'answer',h:'실제 답(일부)',text:ANS04},
+  off:{say:'어린이부루펜시럽이 빠진 5품목으로 답함. 「다른 소염(항염)진통제」는 금지 낱말로만 남음.',vals:['LLM 호출: 이 질문에 2번(R1, R4)','걸린 시간: 2.7초'],inset:{t:'answer',h:'넓히기를 끈 답의 요약',text:'5품목만 나열(어린이부루펜시럽 없음)\n평가: 틀림(기대 6품목)'}}}
+ ]},
+
+{id:'e14',tab:'E14 동의어',sub:'말이 다를 때',cq:'CQ-03',q:'임산부가 먹으면 안 되는 상비약은?',
+ steps:[
+ {st:'R1',lane:'llm',tag:'역량 질문 맞추기',title:'LLM이 질문을 역량 질문 CQ-03에 맞춤',
+  say:'LLM이 이 질문을 CQ-03에 맞추고 사람 낱말 「임산부」를 뽑음. CQ-03의 지식 경로는 문서 검색이고, 제품명이 없어 R2 키 찾기는 건너뜀.',
+  vals:['CQ-03: {사람}이 먹으면 안 되는 상비약은 무엇인가?','지식 경로: 문서 검색','빈칸 값: person_text = 임산부'],
+  code:'read_question() 136 ~ 156',terms:['cq','route'],inset:{t:'json',d:{cq:'CQ-03',product_name:'',ingredient_name:'',group_name:'',person_text:'임산부'}}},
+ {st:'R3',lane:'onto',tag:'동의어로 넓히기',title:'「임산부」를 같은 개념의 모든 이름으로 넓힘',
+  say:'문서는 「임부」라고 쓰고 질문은 「임산부」라고 씀. 그래프는 적힌 글자로 찾으므로 그대로는 한 건도 걸리지 않음. drug.ttl의 「복용 대상 사람」 코드값 목록에 임부(대표 이름)와 다른 이름 임산부, 임신부가 한 개념으로 적혀 있어 검색기가 세 낱말로 넓힘.',
+  vals:['찾은 개념: 임부(skos:prefLabel)','다른 이름: 임산부, 임신부(skos:altLabel)','넓힌 낱말: [[\'임부\'], [\'임산부\'], [\'임신부\']]'],
+  code:'synonyms() 98 ~ 104',terms:['alt','scheme'],inset:{t:'syn'},
+  off:{broken:1,title:'넓히기를 끄면 「임산부」 하나만 남음',say:'expand가 거짓이면 이름을 찾지 않음. 질문에 나온 글자 「임산부」 하나로만 그래프를 찾음.',vals:['넓힌 낱말: [[\'임산부\']]'],inset:{t:'syn',off:1}}},
+ {st:'R3',lane:'graph',tag:'사람 낱말 찾기',title:'「쓰면 안 되는 사람」 낱말을 찾고 NOT_FOR를 거꾸로 걸어 품목에 닿음',
+  say:'넓힌 세 낱말 가운데 하나라도 포함된 NoUseGroup 노드를 찾으면 1건, 「임신 말기 3개월 기간에 해당하는 임부」가 나옴. NOT_FOR는 품목에서 사람 쪽으로 적힌 관계. drug.ttl은 반대 이름(역관계)을 두지 않고, 검색기가 관계를 거꾸로 걸어 품목 198601920에 닿음.',
+  vals:['조회: NoUseGroup 낱말에 세 낱말 중 하나가 포함된 품목 → 1행'],
+  code:'not_for() 209 ~ 219',terms:['inverse','concept','classrel'],
+  inset:{t:'fan',rev:1,from:['쓰면 안 되는 사람','「임신 말기 3개월 기간에 해당하는 임부」'],edge:'NOT_FOR 거꾸로',kids:[['상비약 품목 198601920','어린이부루펜시럽','hl']],note:'문서의 말 「임부」 안에 넓힌 낱말 「임부」가 들어 있어 걸림'},
+  off:{broken:1,title:'「임산부」 글자가 든 낱말이 없어 0건',say:'문서 낱말 어디에도 「임산부」라는 글자가 없음. 사람은 같은 말인 줄 알지만 글자로 찾는 조회문은 지나침.',vals:['조회 결과: 0행'],inset:{t:'skip',text:'NoUseGroup 0건. 「임신 말기 3개월 기간에 해당하는 임부」를 지나침'}}},
+ {st:'R3',lane:'graph',tag:'근거 청크',title:'그 낱말이 나온 절 198601920-S4를 읽음',
+  say:'사람 낱말 노드에서 FROM_CHUNK를 따라 어린이부루펜시럽 문서의 S4 절을 읽음. 답에 붙일 근거임.',
+  vals:['청크 본문 → 1행: 198601920-S4'],code:'not_for() 214, chunks() 89 ~ 91',terms:['chunk'],
+  inset:{t:'fan',from:['쓰면 안 되는 사람','임신 말기 3개월 …'],edge:'FROM_CHUNK',kids:[['198601920-S4','어린이부루펜시럽 문서의 S4 절','hl']]},
+  off:{broken:1,title:'읽을 청크가 없음',say:'찾은 낱말이 없어 근거 절도 0건.',vals:['청크 본문 → 0행'],inset:{t:'skip',text:'청크 0건'}}},
+ {st:'R4',lane:'rdb',tag:'제품명과 허가 상태',title:'item_seq로 제품명과 허가 상태를 읽음',cp:['CP-01','승인'],
+  say:'그래프의 품목 노드에는 키(item_seq)만 있음. 같은 item_seq면 같은 품목이라는 동일 규칙(CP-01)으로 RDB permit_info에서 제품명을 읽음.',
+  vals:['조회: 답 품목의 제품명과 허가 상태 → 1행'],code:'make_answer() 273 ~ 276',terms:['same','cp'],
+  inset:{t:'rows',h:'RDB permit_info 1행',rows:[ROW('198601920','어린이부루펜시럽',{st:'정상',pick:1})]},
+  off:{broken:1,title:'품목이 없어 조회하지 않음',say:'답 품목이 0건이면 make_answer()는 RDB를 부르지 않음.',vals:['RDB 조회: 없음'],inset:{t:'skip',text:'조회 없음'}}},
+ {st:'R4',lane:'llm',tag:'답 쓰기',title:'LLM이 근거 청크와 제품명만으로 답함',
+  say:'근거에 적힌 내용만 쓰고 [청크ID]를 붙임. 끝에 의료 상담이 아니라는 안내를 붙임.',
+  vals:['LLM 호출: 2번(R1, R4)','걸린 시간: 1.6초'],code:'make_answer() 281 ~ 292',terms:['grounded','chunk'],
+  inset:{t:'answer',h:'실제 답',text:'어린이부루펜시럽(이부프로펜) – 임신 말기 3개월에 해당하는 임부는 복용하지 말아야 합니다 [198601920-S4]\n금지 낱말: 임산부.\n※ 의료 상담이 아님. 복용 전 약사와 상의하세요.'},
+  off:{say:'근거가 하나도 없어 LLM은 지시대로 확인되지 않는다고 답함. 평가: 틀림(기대 1품목).',vals:['LLM 호출: 2번(R1, R4)','걸린 시간: 1.5초'],inset:{t:'answer',h:'넓히기를 끈 실제 답',text:'근거에서 확인되지 않음.\n※ 의료 상담이 아님. 복용 전 약사와 상의하세요.'}}}
+ ]}];
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let sc=SC[1],cur=0,expand=true,timer=null,prevCur=-1;
+const svg=$('map');
+
+function view(i){const s=sc.steps[i];return (!expand&&s.off&&!sc.noToggle)?{...s,...s.off,isOff:1}:s}
+
+function layout(W,H){
+  const narrow=W<600,L=narrow?66:124,T=34,B=38,laneH=(H-T-B)/LANES.length;
+  const cols=[];STAGES.forEach(([st])=>{const ss=sc.steps.map((s,i)=>({s,i})).filter(o=>o.s.st===st);if(!ss.length)cols.push({st,skip:1});else ss.forEach(o=>cols.push({st,i:o.i}))});
+  const colW=(W-L-14)/cols.length,pos=[];
+  cols.forEach((c,k)=>{if(c.i!=null)pos[c.i]={x:L+colW*(k+.5),y:T+laneH*(LANES.findIndex(l=>l.id===sc.steps[c.i].lane)+.5)}});
+  return {narrow,L,T,B,laneH,cols,colW,pos};
+}
+
+function seg(a,b){if(Math.abs(a.y-b.y)<1)return `M${a.x},${a.y}L${b.x},${b.y}`;const m=(a.x+b.x)/2;return `M${a.x},${a.y}C${m},${a.y} ${m},${b.y} ${b.x},${b.y}`}
+
+function draw(){
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+  const g=layout(W,H),{narrow,L,T,B,laneH,cols,colW,pos}=g;let o='';
+  LANES.forEach((l,k)=>{const y=T+laneH*k;o+=`<rect x="0" y="${y}" width="${W}" height="${laneH}" fill="var(${l.bg})"/>`;
+    o+=`<rect x="0" y="${y}" width="4" height="${laneH}" fill="var(${l.c})"/>`;
+    o+=`<text x="12" y="${y+laneH/2-(narrow?0:3)}" font-size="${narrow?13:15}" font-weight="700" fill="var(${l.c})" dominant-baseline="middle">${l.name}</text>`;
+    if(!narrow)o+=`<text x="12" y="${y+laneH/2+15}" font-size="13" fill="var(--mute)" dominant-baseline="middle">${l.sub}</text>`});
+  let x0=L;STAGES.forEach(([st,nm])=>{const n=cols.filter(c=>c.st===st).length,w=n*colW;
+    o+=`<line x1="${x0}" y1="0" x2="${x0}" y2="${H}" stroke="var(--rule)" stroke-width="1"/>`;
+    const sk=cols.find(c=>c.st===st&&c.skip),lab=(narrow||w<110)?st:`${st} ${nm}`;
+    o+=`<text x="${x0+w/2}" y="20" text-anchor="middle" font-size="13" font-weight="700" fill="${sk?'var(--mute)':'var(--ink)'}">${lab}</text>`;
+    if(sk)o+=`<text x="${x0+w/2}" y="${T+laneH*2.5}" text-anchor="middle" font-size="13" fill="var(--mute)" transform="rotate(-90 ${x0+w/2} ${T+laneH*2.5})">건너뜀</text>`;
+    x0+=w});
+  o+=`<line x1="0" y1="${T}" x2="${W}" y2="${T}" stroke="var(--rule)"/>`;
+  const n=sc.steps.length;
+  for(let i=1;i<n;i++){const d=seg(pos[i-1],pos[i]),done=i<=cur;
+    o+=`<path id="seg${i}" d="${d}" fill="none" stroke="${done?'var(--red)':'var(--ink)'}" stroke-opacity="${done?1:.22}" stroke-width="${narrow?4:6}" stroke-linecap="round" ${sc.steps[i].skip?'stroke-dasharray="2 9"':''}/>`;}
+  const sy=H-B,groups=[];
+  o+=`<rect x="0" y="${sy}" width="${W}" height="${B}" fill="var(--bg)"/><line x1="0" y1="${sy}" x2="${W}" y2="${sy}" stroke="var(--rule)"/>`;
+  o+=`<text x="12" y="${sy+B/2}" font-size="13" font-weight="700" fill="var(--mute)" dominant-baseline="middle">${narrow?'CP':'연결 지점'}</text>`;
+  sc.steps.forEach((s,i)=>{const v=view(i);if(!v.cp)return;const last=groups[groups.length-1];
+    if(last&&last.id===v.cp[0]&&last.to===i-1){last.to=i}else groups.push({id:v.cp[0],cut:v.cp[1]==='끊김',from:i,to:i})});
+  groups.forEach(gp=>{const x1=pos[gp.from].x-colW/2+3,x2=pos[gp.to].x+colW/2-3,mx=(x1+x2)/2,on=cur>=gp.from&&cur<=gp.to,c=gp.cut?'var(--red)':'var(--ink)';
+    for(let i=gp.from;i<=gp.to;i++)o+=`<line x1="${pos[i].x}" y1="${pos[i].y}" x2="${pos[i].x}" y2="${sy+6}" stroke="${c}" stroke-opacity="${on?.6:.18}" stroke-width="1.5" stroke-dasharray="2 4"/>`;
+    o+=`<rect x="${x1}" y="${sy+6}" width="${x2-x1}" height="${B-12}" rx="6" fill="${on?(gp.cut?'var(--redbg)':'var(--ink)'):'var(--bg)'}" stroke="${c}" stroke-width="1.5" ${gp.cut?'stroke-dasharray="4 3"':''}/>`;
+    o+=`<text x="${mx}" y="${sy+B/2+1}" text-anchor="middle" dominant-baseline="middle" font-size="${x2-x1<48?11:12}" font-weight="700" fill="${on&&!gp.cut?'var(--bg)':c}">${gp.id}${gp.cut&&x2-x1>70?' 끊김':''}</text>`});
+  sc.steps.forEach((s,i)=>{const p=pos[i],v=view(i),r=narrow?10:12,isCur=i===cur,hollow=s.skip||v.broken;
+    const lane=LANES.find(l=>l.id===s.lane);
+    if(v.cp)o+=`<circle cx="${p.x}" cy="${p.y}" r="${(isCur?r+3:r)+4}" fill="var(--bg)" stroke="${v.cp[1]==='끊김'?'var(--red)':'var(--ink)'}" stroke-width="1.5"/>`;
+    if(isCur)o+=`<circle class="ring" cx="${p.x}" cy="${p.y}" r="13" fill="none" stroke="var(--red)" stroke-width="2"/>`;
+    o+=`<circle cx="${p.x}" cy="${p.y}" r="${isCur?r+3:r}" fill="${isCur&&!hollow?'var(--red)':'var(--bg)'}" stroke="${isCur?'var(--red)':hollow?'var(--mute)':'var(--ink)'}" stroke-width="2.5" ${hollow?'stroke-dasharray="3 3"':''}/>`;
+    o+=`<text x="${p.x}" y="${p.y+1}" text-anchor="middle" dominant-baseline="middle" font-size="12" font-weight="700" fill="${isCur&&!hollow?'#fff':hollow?'var(--mute)':'var(--ink)'}" font-family="IBM Plex Mono,monospace">${i+1}</text>`;});
+  const p=pos[cur],v=view(cur),txt=(v.isOff?'끔: ':'')+v.tag,tw=Math.min(txt.length*13.5+20,W-8),li=LANES.findIndex(l=>l.id===sc.steps[cur].lane);
+  const above=li>0,ty=above?p.y-24-22:p.y+24,tx=Math.max(L+2,Math.min(W-tw-4,p.x-tw/2));
+  o+=`<g id="callout"><rect x="${tx}" y="${ty}" width="${tw}" height="24" rx="12" fill="${v.isOff?'var(--bg)':'var(--ink)'}" stroke="${v.isOff?'var(--red)':'none'}" stroke-width="1.5"/><text x="${tx+tw/2}" y="${ty+13}" text-anchor="middle" dominant-baseline="middle" font-size="13" font-weight="600" fill="${v.isOff?'var(--red)':'var(--bg)'}">${esc(txt)}</text></g>`;
+  o+=`<circle id="train" cx="${p.x}" cy="${p.y}" r="6" fill="#fff" stroke="var(--red)" stroke-width="3" opacity="0"/>`;
+  svg.innerHTML=o;
+}
+
+function animate(from,to){
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(reduce||to!==from+1)return;
+  const path=document.getElementById('seg'+to),train=document.getElementById('train'),call=document.getElementById('callout');if(!path||!train)return;
+  const len=path.getTotalLength(),t0=performance.now(),dur=900;train.setAttribute('opacity','1');if(call)call.style.opacity='0';
+  const step=t=>{const k=Math.min(1,(t-t0)/dur),e=k<.5?2*k*k:1-((-2*k+2)**2)/2,pt=path.getPointAtLength(len*e);
+    train.setAttribute('cx',pt.x);train.setAttribute('cy',pt.y);
+    if(k<1)requestAnimationFrame(step);else{train.setAttribute('opacity','0');if(call){call.style.transition='opacity .25s';call.style.opacity='1'}}};
+  requestAnimationFrame(step);
+}
+
+function inset(v){
+  const d=v.inset||{};let h='';
+  if(d.t==='json'){h='<h3>LLM이 돌려준 JSON(R1이 읽은 값)</h3><div class="json">{\n'+Object.entries(d.d).map(([k,x])=>`  <span class="k">"${k}"</span>: <span class="${x?'v':''}">"${esc(x)}"</span>`).join(',\n')+'\n}</div>'}
+  else if(d.t==='rows'){h=`<h3>${esc(d.h)}</h3><div class="rows">`+(d.rows.length?d.rows.map((r,k)=>`<div class="row${r.pick?' pick':''}${r.self?' self':''}" style="animation-delay:${k*60}ms"><code>${r.s}</code><span>${esc(r.n)}</span>${r.st?`<span class="s ${r.st==='정상'?'ok':'bad'}">${r.st}</span>`:r.tag?`<span class="s">${esc(r.tag)}</span>`:'<span></span>'}</div>`).join(''):'<div class="skip">0행</div>')+'</div>'+(d.note?`<p class="note">${esc(d.note)}</p>`:'')+(/permit_info|ingredient/.test(d.h)&&d.rows.length?'<p class="note">제품명은 괄호 속 성분과 수출명을 빼고 줄여 씀</p>':'')}
+  else if(d.t==='fan'){h=`<h3>그래프에서 걸은 관계</h3><div class="fan"><div class="node ${d.rev?'g':'g'}">${esc(d.from[0])}<small>${esc(d.from[1])}</small></div><div class="edge">${d.rev?'◀ ':''}${esc(d.edge)}${d.rev?'':' ▶'}</div><div class="kids">`+d.kids.map((k,i)=>`<div class="node ${k[2]==='hl'?'hl':'dim'}" style="animation-delay:${i*90}ms">${esc(k[0])}${k[1]?`<small>${esc(k[1])}</small>`:''}</div>`).join('')+'</div></div>'+(d.note?`<p class="note">${esc(d.note)}</p>`:'')}
+  else if(d.t==='map'){h='<h3>성분 매핑표(ttl/maps/ingredient_name.ttl)</h3><div class="scroll"><table class="mapt"><thead><tr><th>원천 쪽 값(fromValue)</th><th>짝지은 값(toValue)</th><th>행 상태</th></tr></thead><tbody>'+
+    [['아세트아미노펜','아세트아미노펜','approved'],['아세트아미노펜 과립','아세트아미노펜','approved'],['아세트아미노펜 (미분화)','아세트아미노펜','approved'],['판크레아틴장용과립','판크레아틴','needs_review']].map(r=>`<tr class="${r[2]==='approved'?'':'no'}"><td>${r[0]}</td><td>${r[1]}</td><td class="st">${r[2]}</td></tr>`).join('')+'</tbody></table></div><p class="note">approved 3행만 씀. needs_review 행은 담당자 확인 전까지 쓰지 않음</p>'}
+  else if(d.t==='tree'){const dim=d.off?' dim':'';h='<h3>drug.ttl 약효 분류 코드값 목록(DrugClassScheme)</h3><div class="tree">'+
+    `<div class="node o hl">소염진통제<small>대표 이름(prefLabel). 다른 이름(altLabel): 소염(항염)진통제, 항염진통제</small></div>`+
+    `<div class="up${dim}">▲ skos:broader 「포함」 ▼ 검색기는 아래로</div><div class="node o${dim}">비스테로이드성 소염진통제<small>ATC M01A, altLabel NSAID</small></div>`+
+    `<div class="up${dim}">▲ skos:broader 「포함」</div><div class="node o${d.off?dim:' hl'}">이부프로펜<small>ATC M01AE01. RDB 성분표에 있는 이름</small></div></div>`+
+    `<p class="note">${d.off?'넓히기를 끄면 이 줄을 따라가지 않음. 펼친 이름 0개':'아세트아미노펜(ATC N02BE01)은 이 분류에 포함되지 않음'}</p>`}
+  else if(d.t==='syn'){const dm=d.off?' dim':'';h='<h3>drug.ttl 복용 대상 사람 코드값 목록(PersonScheme)</h3><div class="syn">'+
+    `<div class="cluster"><span class="lab">개념 person_pregnant</span><span class="pill pref${dm}">임부</span><span class="pill ask">임산부</span><span class="pill${dm}">임신부</span></div>`+
+    `<div class="cluster" style="opacity:.45"><span class="lab">개념 person_child</span><span class="pill pref">어린이</span><span class="pill">소아</span><span class="pill">아이</span></div></div>`+
+    `<p class="note">${d.off?'끄면 질문의 말 「임산부」(빨간 테두리) 하나로만 찾음':'채운 칸이 대표 이름(prefLabel), 빈 칸이 다른 이름(altLabel). 빨간 테두리는 질문에 나온 말'}</p>`}
+  else if(d.t==='answer'){h=`<h3>${esc(d.h)}</h3><div class="answer">${esc(d.text)}</div>`}
+  else if(d.t==='skip'){h=`<h3>이 걸음의 결과</h3><div class="skip">${esc(d.text)}</div>`}
+  return h;
+}
+
+function render(anim){
+  const v=view(cur),lane=LANES.find(l=>l.id===v.lane),s=sc.steps[cur];
+  $('stage').innerHTML=`<span class="st">${v.st}</span><span class="ln" style="background:var(${lane.bg});color:var(${lane.c})">${lane.name} ${lane.sub}</span>`+(v.cp?`<span class="chip" style="${v.cp[1]==='끊김'?'color:var(--red);border-color:var(--red)':''}">${v.cp[0]} ${v.cp[1]}</span>`:'');
+  $('title').textContent=v.title;
+  $('offnote').innerHTML=v.isOff?'<p class="offnote">온톨로지 넓히기를 끈 실행(--no-expand)의 결과임</p>':(s.skip?'<p class="offnote" style="border-color:var(--mute);background:var(--card)">이 걸음은 조건이 맞지 않아 실제로 돌지 않음</p>':'');
+  $('say').textContent=v.say;
+  $('vals').innerHTML=(v.vals||[]).map(x=>`<li>${esc(x)}</li>`).join('');
+  $('code').innerHTML=`코드: <code>search_drug.py ${esc(v.code)}</code>`;
+  $('terms').innerHTML=v.terms.length?'<h3 style="margin:0;font-size:15px;color:var(--mute)">이 걸음의 교재 용어</h3>'+v.terms.map(k=>`<div class="t"><b>${TERMS[k].n}</b><span>${esc(TERMS[k].d)}</span></div>`).join(''):'';
+  $('inset').innerHTML=inset(v);
+  $('vterms').innerHTML=v.terms.map(k=>`<b>${TERMS[k].n}</b>`).join('');
+  $('count').textContent=`${cur+1} / ${sc.steps.length}`;
+  $('prev').disabled=cur===0;$('next').disabled=cur===sc.steps.length-1;
+  [...$('dots').children].forEach((b,i)=>{b.className=i===cur?'on':i<cur?'done':''});
+  document.querySelectorAll('.g').forEach(el=>el.classList.toggle('on',v.terms.includes(el.dataset.k)));
+  draw();if(anim)animate(prevCur,cur);prevCur=cur;
+}
+
+function setScenario(id){
+  sc=SC.find(x=>x.id===id)||SC[1];cur=0;prevCur=-1;stop();
+  [...$('pick').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===sc.id));
+  $('qcq').textContent=sc.cq;$('qtext').textContent=`「${sc.q}」`;
+  const ex=$('expand');ex.disabled=!!sc.noToggle;$('exnote').textContent=sc.noToggle||'--no-expand 로 끈 실행과 견줌';
+  $('dots').innerHTML=sc.steps.map((s,i)=>`<button aria-label="${i+1}번 걸음">${i+1}</button>`).join('');
+  [...$('dots').children].forEach((b,i)=>b.onclick=()=>go(i));
+  render(false);
+}
+function go(i){if(i<0||i>=sc.steps.length)return;const was=cur;cur=i;prevCur=was;render(i===was+1)}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='▶ 재생'}
+function play(){if(timer){stop();return}if(cur===sc.steps.length-1)go(0);$('play').textContent='❚❚ 멈춤';
+  timer=setInterval(()=>{if(cur>=sc.steps.length-1){stop();return}go(cur+1)},5200)}
+
+$('pick').innerHTML=SC.map(x=>`<button class="tab" data-id="${x.id}" aria-pressed="false"><b>${x.sub}</b>${x.tab}</button>`).join('');
+[...$('pick').children].forEach(b=>b.onclick=()=>setScenario(b.dataset.id));
+$('glos').innerHTML=Object.entries(TERMS).map(([k,t])=>`<div class="g" data-k="${k}"><h4>${t.n}<span>${esc(t.e)}</span></h4><p>${esc(t.d)}</p><p class="ex">예: ${esc(t.x)}</p></div>`).join('');
+$('prev').onclick=()=>{stop();go(cur-1)};$('next').onclick=()=>{stop();go(cur+1)};$('play').onclick=play;$('reset').onclick=()=>{stop();go(0)};
+$('expand').onchange=e=>{expand=e.target.checked;$('exlab').textContent=expand?'켬':'끔';render(false)};
+document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea'))return;if(e.key==='ArrowRight'){stop();go(cur+1)}else if(e.key==='ArrowLeft'){stop();go(cur-1)}});
+const ro=new ResizeObserver(()=>draw());ro.observe(svg);
+setScenario('e04');
+
+const OUTRO={e01:['성분 매핑표로 표기 3가지를 모아 <b>6품목</b>을 찾음','글자 그대로 찾았다면 3품목만 나옴','쓴 온톨로지 요소: 매핑표, 연결 지점 CP-02와 CP-05(끊김)'],
+  e04:['넓히기 켬: <b>6품목</b>, 평가 맞음','넓히기 끔: <b>5품목</b>, 평가 틀림(어린이부루펜시럽 빠짐)','차이를 만든 줄: drug.ttl의 skos:broader(상위 개념)'],
+  e14:['넓히기 켬: 어린이부루펜시럽 <b>1품목</b>, 평가 맞음','넓히기 끔: <b>0건</b>, 「근거에서 확인되지 않음」','차이를 만든 줄: drug.ttl의 skos:altLabel(동의어)']};
+if(/^#video-/.test(location.hash)){
+  document.body.classList.add('video');setScenario(location.hash.slice(7));
+  const T=[];let t=0;const add=o=>{o.start=t;t+=o.dur;T.push(o)};
+  const dur=v=>Math.max(6,Math.min(12,3+((v.say||'').length+(v.vals||[]).join('').length*.5)/13));
+  add({cover:'intro',dur:4});
+  expand=true;sc.steps.forEach((s,i)=>add({ex:true,i,dur:dur(view(i)),anim:i>0}));
+  const offs=sc.noToggle?[]:sc.steps.map((s,i)=>s.off?i:-1).filter(i=>i>=0);
+  if(offs.length){add({cover:'off',dur:3.5});expand=false;offs.forEach(i=>add({ex:false,i,dur:dur(view(i)),anim:i>0}))}
+  add({cover:'outro',dur:6});expand=true;
+  const cover=k=>k==='intro'?`<div><span class="chip cq">${sc.cq}</span><h2>${sc.tab}</h2><p class="q">「${esc(sc.q)}」</p><p>검색기가 실제로 돈 기록을 한 걸음씩 따라감</p></div>`
+    :k==='off'?`<div><h2>온톨로지 넓히기를 끄면?</h2><p>--no-expand 로 돌린 실제 기록. 결과가 달라지는 걸음만 다시 봄</p></div>`
+    :`<div><h2>${sc.tab} 정리</h2><ul>${OUTRO[sc.id].map(x=>`<li>${x}</li>`).join('')}</ul></div>`;
+  window.__vt=T.map(e=>({start:e.start,dur:e.dur,anim:!!e.anim,cover:e.cover||''}));window.__total=t;
+  let last=null;
+  window.__seek=tt=>{const e=T.find(x=>tt>=x.start&&tt<x.start+x.dur)||T[T.length-1],cov=$('vcover');
+    if(e.cover){if(last!==e){cov.innerHTML=cover(e.cover);cov.hidden=false;last=e}return}
+    cov.hidden=true;
+    if(last!==e){expand=e.ex;$('expand').checked=expand;$('exlab').textContent=expand?'켬':'끔';cur=e.i;prevCur=e.i;render(false);last=e}
+    const lt=tt-e.start,train=$('train'),call=$('callout'),path=$('seg'+e.i);
+    if(e.anim&&path&&lt<.9){const k=lt/.9,ee=k<.5?2*k*k:1-((-2*k+2)**2)/2,len=path.getTotalLength(),pt=path.getPointAtLength(len*ee);
+      train.setAttribute('cx',pt.x);train.setAttribute('cy',pt.y);train.setAttribute('opacity','1');call.style.opacity='0';
+      path.style.strokeDasharray=len;path.style.strokeDashoffset=len*(1-ee)}
+    else{train.setAttribute('opacity','0');call.style.opacity=e.anim?String(Math.max(0,Math.min(1,(lt-.9)/.25))):'1';if(path){path.style.strokeDasharray='';path.style.strokeDashoffset=''}}};
+  window.__seek(0);
+}
+}
+</script>
