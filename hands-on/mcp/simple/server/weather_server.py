@@ -8,6 +8,26 @@
   - get_weather(city)        : 도시의 현재 날씨 조회
   - get_forecast(city, days) : 도시의 일별 예보 조회 (최대 3일)
 
+[이 파일이 하는 일]
+  calc_server.py가 "서버 안에서 계산하는" 예제였다면, 이 파일은 "바깥 인터넷 서비스(wttr.in)에 물어보고
+  그 답을 정리해 돌려주는" 예제임. MCP 서버가 외부 세계와 AI 앱 사이의 다리 역할을 하는 전형적인 모습임.
+  이 서버에는 도구만 있고 리소스와 프롬프트는 없음.
+
+[실행 방법]
+  보통 직접 실행하지 않음. simple/client/weather_client.py가 이 파일을 자식 프로세스로 대신 실행함.
+  직접 실행하면 (hands-on/mcp 폴더에서 `python simple/server/weather_server.py`) 요청을 기다리며 멈춰 있음. 정상임.
+  인터넷 연결이 필요함.
+
+[처리 흐름] (도구 호출 한 번 기준)
+  1) 클라이언트가 tools/call {"name": "get_weather", "arguments": {"city": "Seoul"}}를 보냄
+  2) 도구 함수가 _fetch_wttr()를 불러 wttr.in에 HTTP GET 요청을 보내고 JSON 답을 받음
+  3) 받은 JSON에서 필요한 값(상태, 기온, 습도 등)만 골라 사람이 읽는 문장으로 만듦
+  4) 그 문장을 SDK가 {"resultType": "complete", "content": [{"type": "text", ...}]} 모양으로 감싸 돌려줌
+  5) 인터넷 오류나 잘못된 입력이면 예외를 일으키고, SDK가 이를 is_error=True 응답으로 바꿔 돌려줌
+
+[관련 교재 절] 15.MCP.md 2.1절(Stateless 원칙), 2.2.1절(resultType, _meta), 2.2.5절(STDIO 규칙),
+  2.3절(Tools), 2.9절(SDK v1 -> v2 대응표: Context 주입, httpx2), 3.2절(간단한 MCP 구현)
+
 [v1 -> v2 변경점]
   - from mcp.server.fastmcp import FastMCP  ->  from mcp.server.mcpserver import MCPServer, Context
   - mcp.get_context()                       ->  핸들러 파라미터로 ctx: Context 주입
@@ -17,56 +37,91 @@
 STDIO 전송에서는 stdout이 JSON-RPC 채널이므로 print() 금지. 로그는 stderr로만 출력함.
 """
 
+# 파이썬 3.x에서 타입 힌트를 "나중에 해석하는 글자"로 취급하게 하는 설정임. 타입 힌트를 쓰는 방식만 바꿀 뿐
+# 서버의 동작과는 상관없음. (이 파일의 `-> dict`, `-> None` 같은 표시가 그 대상임)
 from __future__ import annotations
 
 import sys
 
+# httpx2: 파이썬에서 HTTP 요청(웹 주소에 접속해 데이터를 받아 오는 일)을 보내는 라이브러리.
+# v2 SDK가 내부적으로 쓰는 것과 같은 계열이라 그대로 가져다 씀.
 import httpx2
+# Context: 지금 처리 중인 '요청 하나'에 대한 정보를 담은 객체의 타입. 아래 get_weather에서 주입받아 씀.
 from mcp.server.mcpserver import Context, MCPServer
 
+# 서버 이름("Weather")은 server/discover 응답의 serverInfo.name으로 노출됨. weather_client.py가 이 이름을 출력함.
+# instructions는 클라이언트에게 알려 주는 서버 사용 안내문임.
 mcp = MCPServer(
     "Weather",
     instructions="wttr.in을 이용해 도시별 현재 날씨와 예보를 제공하는 학습용 서버",
 )
 
-WTTR_BASE = "https://wttr.in"
-TIMEOUT = 15.0
+# 파일 맨 위에 상수(바뀌지 않는 값)를 모아 두면 나중에 한 곳만 고치면 됨. 이름을 대문자로 쓰는 것이 관례임.
+WTTR_BASE = "https://wttr.in"   # 날씨 서비스의 기본 주소
+TIMEOUT = 15.0                  # 응답을 최대 몇 초(15초)까지 기다릴지. 넘기면 오류로 처리됨
 
 
+# [도우미 함수] _log: 진행 상황을 stderr(오류용 출력 통로)에 한 줄 남김.
+#   - 도구가 아니라 서버 내부에서만 쓰는 함수임. 이름 앞의 밑줄(_)은 "내부용"이라는 관례적 표시임
+#   - print() 기본값은 stdout인데, STDIO 전송에서 stdout은 MCP 메시지가 오가는 전용 통로임. 여기에
+#     아무 글자나 섞으면 클라이언트가 JSON으로 읽지 못해 통신이 깨짐 (교재 2.2.5절 STDIO 규칙)
+#   - 그래서 file=sys.stderr로 보내고, flush=True로 버퍼에 쌓지 않고 즉시 내보냄
 def _log(message: str) -> None:
     """STDIO 전송에서는 stdout을 쓸 수 없으므로 stderr로만 로그를 남김."""
     print(message, file=sys.stderr, flush=True)
 
 
+# [도우미 함수] _fetch_wttr: wttr.in에 접속해 도시의 날씨 JSON을 받아 파이썬 딕셔너리로 돌려줌.
+#   - async def: '비동기 함수'임. 인터넷 응답을 기다리는 동안 프로그램 전체가 멈추지 않고 다른 일을 할 수
+#     있게 해 줌. 이런 함수를 부를 때는 앞에 await를 붙여 "결과가 올 때까지 여기서 기다려라"라고 표시함
+#   - 호출하는 쪽: get_weather, get_forecast (둘 다 같은 서버 JSON을 받아 각자 필요한 부분만 씀)
 async def _fetch_wttr(city: str) -> dict:
     """wttr.in에서 도시의 날씨 JSON을 가져옴.
 
     format=j1 은 wttr.in이 제공하는 JSON 출력 형식임(현재 날씨 + 3일 예보 포함).
     """
     url = f"{WTTR_BASE}/{city}"
+    # async with: 접속 도구(AsyncClient)를 열고, 블록이 끝나면 자동으로 닫아 주는 문법임. (파일 열기 with와 같은 원리)
+    # follow_redirects=True는 서버가 "주소가 바뀌었으니 저쪽으로 가라"고 안내하면 따라가겠다는 뜻임.
     async with httpx2.AsyncClient(timeout=TIMEOUT, follow_redirects=True) as http:
+        # params={"format": "j1"}는 주소 뒤에 ?format=j1을 붙여 줌. 즉 JSON 형식으로 달라는 요청임
         response = await http.get(url, params={"format": "j1"})
+        # 응답 코드가 오류(404, 500 등)이면 여기서 예외를 일으킴. 오류인데 정상인 척 계속 진행하는 일을 막음
         response.raise_for_status()
         return response.json()
 
 
+# [도구] get_weather: 도시 이름을 받아 현재 날씨를 한국어 문장으로 돌려줌.
+#   - 클라이언트가 tools/call {"name": "get_weather", "arguments": {"city": "Seoul"}}를 보내면 실행됨
+#   - 입력은 city 하나뿐임. ctx는 사람이나 LLM이 채우는 값이 아니라 SDK가 넣어 주는 값이라
+#     tools/list의 inputSchema에는 나타나지 않음 (city만 필수 입력으로 보임)
+#   - async def 도구이므로 SDK가 await로 끝까지 기다렸다가 결과를 응답으로 만듦 (교재 2.3절 Tools)
 @mcp.tool()
 async def get_weather(city: str, ctx: Context) -> str:
     """도시 이름으로 현재 날씨를 조회함. 예: get_weather("Seoul")"""
     # Context는 v2에서 핸들러 파라미터로 주입받음 (v1의 mcp.get_context() 대체).
     # 2026-07-28은 stateless이므로 프로토콜 버전과 클라이언트 능력이 '요청마다' 실려 옴.
     # ctx로 그 값을 그대로 읽을 수 있음 — 세션에 저장된 값이 아님에 유의.
+    # (쉽게 말해 요청 봉투마다 "나는 이 버전으로 말합니다"라고 적혀 오고, ctx는 그 봉투를 열어 보는 창구임.
+    #  봉투(요청)가 바뀌면 값도 바뀔 수 있음. 교재 2.2.1절의 요청 _meta)
     #
     # 참고: ctx.info()/ctx.log()의 Logging 기능은 2026-07-28에서 폐기 예정(SEP-2577)이며
     #       호출 시 MCPDeprecationWarning이 발생함. 스펙 권고대로 stdio 서버는 stderr에 로그를 남김.
     _log(f"[weather] 요청 수신 city={city} protocol={ctx.protocol_version}")
 
+    # try/except: "시도해 보고, 오류가 나면 이쪽에서 처리하라"는 문법임. 인터넷은 언제든 끊길 수 있으므로 필요함.
+    # httpx2.HTTPError는 접속 실패, 시간 초과, 오류 응답 같은 통신 관련 오류를 통틀어 가리킴.
     try:
         data = await _fetch_wttr(city)
     except httpx2.HTTPError as exc:
         # MCPError가 아닌 일반 예외는 결과의 is_error=True로 클라이언트에 전달됨.
+        # 단, 클라이언트가 받는 content 글자는 아래 메시지가 아니라 고정 문구("Error executing tool get_weather")임.
+        # SDK가 일반 예외의 원래 메시지는 서버 stderr 로그에만 남기기 때문임 (SDK 소스 확인).
+        # `from exc`는 "원래 오류가 이것이었다"는 꼬리표를 남겨 원인 추적을 돕는 문법임.
         raise RuntimeError(f"날씨 조회 실패({city}): {exc}") from exc
 
+    # wttr.in의 JSON 구조: current_condition(현재 날씨 목록), nearest_area(가장 가까운 지역 목록).
+    # 모두 리스트로 오기 때문에 맨 앞 항목([0])을 꺼내고, 그 안의 ["value"]에서 실제 글자를 읽음.
     current = data["current_condition"][0]
     area = data["nearest_area"][0]
     area_name = area["areaName"][0]["value"]
@@ -75,6 +130,8 @@ async def get_weather(city: str, ctx: Context) -> str:
 
     _log(f"[weather] {city} -> {area_name}, {country}")
 
+    # 여러 줄 f-string을 괄호로 묶어 하나의 문자열로 이어 붙임. 이 문자열이 응답의 content 텍스트가 됨.
+    # 반환 타입을 str로 했으므로 SDK가 content=[{"type": "text", "text": 이 문자열}]로 감싸 줌.
     return (
         f"{area_name}, {country} 현재 날씨\n"
         f"- 상태: {description}\n"
@@ -85,9 +142,17 @@ async def get_weather(city: str, ctx: Context) -> str:
     )
 
 
+# [도구] get_forecast: 도시와 일수(days)를 받아 날짜별 예보를 여러 줄 문장으로 돌려줌.
+#   - 클라이언트가 tools/call {"name": "get_forecast", "arguments": {"city": "Busan", "days": 2}}를 보내면 실행됨
+#   - days는 `days: int = 3`처럼 기본값이 있어서 생략할 수 있음. 기본값이 있는 파라미터는
+#     inputSchema의 required(필수) 목록에 들어가지 않음
+#   - days가 1에서 3 사이가 아니면 ValueError를 일으키고, 이는 is_error=True 응답으로 바뀌어 전달됨
+#     (클라이언트에는 원래 메시지 대신 고정 문구 "Error executing tool get_forecast"가 감. 원래 메시지는 서버 로그에 남음)
 @mcp.tool()
 async def get_forecast(city: str, days: int = 3) -> str:
     """도시의 일별 예보를 조회함. days는 1~3만 유효함 (wttr.in 제공 범위)."""
+    # `1 <= days <= 3`은 파이썬에서 "1 이상이고 3 이하"를 한 번에 쓰는 비교식임. not을 붙여 범위 밖일 때 막음.
+    # 인터넷 요청을 보내기 전에 입력부터 검사해야 쓸데없는 호출을 아낄 수 있음.
     if not 1 <= days <= 3:
         raise ValueError("days는 1에서 3 사이여야 함 (wttr.in은 최대 3일 예보 제공).")
 
@@ -98,14 +163,19 @@ async def get_forecast(city: str, days: int = 3) -> str:
 
     area_name = data["nearest_area"][0]["areaName"][0]["value"]
     lines = [f"{area_name} {days}일 예보"]
+    # data["weather"]는 날짜별 예보 리스트이고, [:days]는 "앞에서 days개만 자르기"임.
     for day in data["weather"][:days]:
         # hourly는 3시간 간격 8개 구간이므로 인덱스 4가 정오 무렵임.
+        # (0시, 3시, 6시, 9시, 12시 ... 순서라서 0부터 세면 다섯 번째인 [4]가 12시임)
         desc = day["hourly"][4]["weatherDesc"][0]["value"]
         lines.append(
             f"- {day['date']}: {desc}, 최저 {day['mintempC']}°C / 최고 {day['maxtempC']}°C"
         )
+    # 줄 목록을 줄바꿈 문자로 이어 붙여 문자열 하나로 만들어 돌려줌.
     return "\n".join(lines)
 
 
+# 이 파일을 직접 실행할 때만 서버를 구동함. __name__ 이 "__main__"이면 직접 실행한 경우임.
 if __name__ == "__main__":
+    # stdio 전송: stdin으로 요청을 읽고 stdout으로 응답을 씀. 클라이언트가 stdin을 닫을 때까지 계속 대기함.
     mcp.run(transport="stdio")
