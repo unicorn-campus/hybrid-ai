@@ -29,7 +29,8 @@ STDIO 전송이므로 stdout 출력 금지. 로그는 stderr로만 남김.
 [관련 교재] 15.MCP.md 2.6절(확장과 Tasks), 3.5절(Tasks 실습)
 """
 
-# 타입 힌트를 늦게 해석하는 파이썬 설정
+# 파이썬이 함수를 정의할 때 타입 힌트를 바로 계산하지 않고 글자 그대로 보관하게 하는 설정.
+# 실제 타입은 필요한 쪽(여기서는 MCP SDK가 도구 입력 형식을 만들 때)이 나중에 해석함.
 from __future__ import annotations
 
 import asyncio
@@ -58,14 +59,20 @@ def _log(message: str) -> None:
 # 입력: items(처리할 항목 수), delay(항목 하나당 걸리는 시간, 초), fail_at(몇 번째에서 일부러 실패시킬지, 없으면 None)
 # 출력: 완료 문장 하나(str). 중간에 예외가 나면 문자열 대신 예외가 전파됨.
 # async def: 비동기 함수. 안에서 await 로 기다리는 동안 서버가 다른 요청을 처리할 수 있음.
+#
+# 진행 상황("3/5 처리 중")을 알리는 방법: 매개변수로 받지 않고 report_progress()를 부름.
+#   - 보고용 함수를 매개변수(progress=...)로 받으면 SDK가 그 칸까지 도구 입력 목록(스키마)에 올림.
+#     그러면 LLM이 채울 수도 없고 채워서도 안 되는 칸이 섞임.
+#   - 이름을 _progress처럼 '_'로 시작하게 해서 숨기려 해도, SDK가 그런 매개변수는 아예 받지 않음.
+#   - 그래서 Tasks 확장이 작업을 시작할 때 '그 작업 전용 사물함'(ContextVar)에 보고용 함수를 넣어 둠.
+#     report_progress()는 그 사물함을 열어 보고함. 작업마다 사물함이 따로라 동시에 돌아도 보고가 섞이지 않음.
+#   - 확장을 거치지 않고 평범한 도구로 바로 실행되면 사물함이 비어 있어 report_progress()는 아무 일도 하지 않음.
+# 이 설명을 아래 docstring이 아니라 여기 주석에 두는 이유: docstring은 LLM에게 보내는 도구 설명이 되므로
+#   도구를 쓰는 데 필요한 내용만 남김.
 async def run_batch(items: int = 5, delay: float = 0.4, fail_at: int | None = None) -> str:
     """items개 항목을 처리하는 배치 작업. 항목당 delay초가 걸림.
 
     fail_at을 지정하면 그 번째 항목에서 실패함(실패 상태 확인용).
-
-    진행 보고는 report_progress()로 함. 도구 시그니처에 콜백 파라미터를 두면
-    입력 스키마가 오염되고, SDK는 '_'로 시작하는 파라미터도 거부하므로
-    ContextVar 기반 통로를 사용함. 동기 실행 중이면 아무 일도 하지 않음.
     """
     # 지금까지 처리 끝낸 항목 수
     processed = 0

@@ -22,7 +22,7 @@
 | 파일 | 역할 |
 |---|---|
 | `../server/travel_server.py` | 단계별 질문, `Resolve`, `Elicit`와 `requestState` 보호 구현 |
-| `client.py` | 사용자 답 수집, 자동 입력과 거절 분기, 라운드 출력 |
+| `client.py` | 콘솔에서 사용자 답 수집, 라운드 출력 |
 
 클라이언트가 서버를 자식 프로세스로 실행하므로 서버를 먼저 실행하지 않습니다.
 
@@ -31,19 +31,21 @@
 다음 명령은 `hands-on/mcp`에서 [가상환경을 켠 상태](../../README.md#가상환경-설정과-라이브러리-설치)로 실행합니다.
 
 ```powershell
-python mrtr/client/client.py --auto
-python mrtr/client/client.py --interactive
-python mrtr/client/client.py --decline
+python mrtr/client/client.py
 ```
 
-| 모드 | 용도 |
-|---|---|
-| `--auto` | 준비된 답으로 전체 세 라운드를 빠르게 확인 |
-| `--interactive` | 여행지, 예산과 스타일을 직접 입력 |
-| `--decline` | 마지막 질문을 거절했을 때의 처리 확인 |
+서버가 질문할 때마다 여행지, 기간과 예산, 스타일과 동행자 수를 콘솔에서 직접 입력합니다. 잘못된 값을 넣으면
+다시 물어봅니다. 세 질문에 답한 뒤 입력한 여행지의 일정이 나오면 정상입니다.
 
-처음에는 `--auto`를 실행합니다. 서버 연결 뒤 세 질문과 답이 순서대로 표시되고, 마지막에 오사카 여행 일정이 나오면
-정상입니다. `--decline`에서는 오류가 아니라 일정 생성을 중단했다는 결과가 나와야 합니다.
+### 거절과 취소 해 보기
+
+답 대신 아무 입력 칸에나 `거절`을 넣으면 decline, `취소`를 넣으면 cancel이 서버로 갑니다.
+어느 단계에서 멈추느냐에 따라 결과가 다릅니다.
+
+| 멈춘 단계 | 결과 | 이유 |
+|---|---|---|
+| 1단계(여행지), 2단계(기간과 예산) | `is_error: True`, `Resolver for parameter ... could not resolve` | 매개변수 타입이 `Destination`, `Budget`이라 SDK가 도구 호출을 중단함 |
+| 3단계(스타일과 동행자) | `is_error: False`, "여행 스타일 입력이 취소되어 일정을 생성하지 못했습니다." | 매개변수 타입이 `ElicitationResult[Style]`이라 서버 코드가 직접 받아 처리함 |
 
 ## requestState를 쓰는 이유
 

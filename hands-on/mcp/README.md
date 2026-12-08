@@ -125,22 +125,32 @@ python simple/client/client.py
 
 ### Claude Code 또는 Codex에 등록(선택)
 
-stdio 서버는 Claude Code나 Codex가 직접 실행함. 켜 둔 가상환경이 전달되지 않으므로 가상환경 Python의 전체 경로로 등록함.  
+stdio 서버는 Claude Code나 Codex가 직접 실행함. 켜 둔 가상환경이 전달되지 않으므로 PC에 설치된 Python(호스트 Python)으로 실행함.  
+그래서 호스트 Python에도 MCP 라이브러리가 있어야 함. 가상환경을 켜지 않은 새 터미널에서 한 번 설치함.
+
+```powershell
+python -m pip install -r simple/client/requirements.txt
+```
+
+macOS와 Linux는 `python` 대신 `python3`로 실행함.
+
 아래 명령은 내 PC의 MCP 설정을 바꾸므로, 쓰는 도구의 명령 하나만 `hands-on/mcp`에서 실행함.
 
 Windows PowerShell
 
 ```powershell
-claude mcp add calc -- "$PWD\.venv\Scripts\python.exe" "$PWD\simple\server\calc_server.py"
-codex mcp add calc -- "$PWD\.venv\Scripts\python.exe" "$PWD\simple\server\calc_server.py"
+claude mcp add calc python "$PWD\simple\server\calc_server.py"
+codex mcp add calc python "$PWD\simple\server\calc_server.py"
 ```
 
 macOS와 Linux
 
 ```bash
-claude mcp add calc -- "$(pwd)/.venv/bin/python" "$(pwd)/simple/server/calc_server.py"
-codex mcp add calc -- "$(pwd)/.venv/bin/python" "$(pwd)/simple/server/calc_server.py"
+claude mcp add calc python3 "$(pwd)/simple/server/calc_server.py"
+codex mcp add calc python3 "$(pwd)/simple/server/calc_server.py"
 ```
+
+서버 이름 뒤에 실행 명령과 인자를 바로 적으면 됨. `--`는 인자가 `-`로 시작할 때만 필요함.
 
 등록한 뒤 「3 더하기 5를 계산기 도구로 계산해 줘」처럼 요청해 `add` 도구가 불리는지 확인함.  
 Claude Code에서는 `/mcp`, Codex에서는 `codex mcp list`로 연결 상태를 볼 수 있음.
@@ -231,52 +241,52 @@ codex mcp add weather --url http://127.0.0.1:8000/mcp
 ### 실행 방법
 
 ```powershell
-python mrtr/client/client.py --auto
+python mrtr/client/client.py
 ```
 
-처음에는 준비된 답으로 자동 실행하는 `--auto`로 전체 흐름을 봄. 다른 두 모드는 그다음에 실행함.
-
-```powershell
-python mrtr/client/client.py --interactive
-python mrtr/client/client.py --decline
-```
-
-| 모드 | 하는 일 |
-|---|---|
-| `--auto` | 준비된 답으로 세 라운드를 자동 실행 |
-| `--interactive` | 여행지, 예산, 스타일을 콘솔에서 직접 입력 |
-| `--decline` | 마지막 질문을 거절했을 때의 처리 확인 |
+서버가 질문할 때마다 콘솔에서 답을 직접 입력함. 예: 일본, 오사카, 3, 90, 미식, 1  
+숫자가 아니거나 범위를 벗어난 값, 보기에 없는 스타일을 넣으면 다시 물어봄.
 
 ### 실행 결과
-
-`--auto` 실행
 
 ```text
 === plan_trip 호출 시작 (LLM이 채우는 인자는 traveler 하나뿐) ===
 
   [MRTR 라운드 1] 서버가 추가 입력을 요청함 (resultType=input_required)
     질문: 어느 국가, 어느 도시로 여행하시나요?
+    필요 필드: ['country', 'city']
+    - 여행할 국가 (예: 일본): 일본
+    - 여행할 도시 (예: 오사카): 오사카
     -> accept 반환: {'country': '일본', 'city': '오사카'}
 
   [MRTR 라운드 2] 서버가 추가 입력을 요청함 (resultType=input_required)
     질문: 일본 오사카 여행의 기간(일)과 1인 예산(만원)을 알려주세요.
+    필요 필드: ['days', 'budget_manwon']
+    - 여행 기간(일) (1 ~ 30): 3
+    - 1인 총예산(만원) (10 ~ 5000): 90
     -> accept 반환: {'days': 3, 'budget_manwon': 90}
 
   [MRTR 라운드 3] 서버가 추가 입력을 요청함 (resultType=input_required)
     질문: 3일 일정의 여행 스타일과 동행자 수를 알려주세요.
+    필요 필드: ['style', 'companions']
+    - 여행 스타일 ['휴양', '관광', '미식', '액티비티']: 미식
+    - 동행자 수(본인 제외) (0 ~ 10): 1
     -> accept 반환: {'style': '미식', 'companions': 1}
 
 === 최종 결과 ===
   is_error: False
+홍길동님을 위한 일정입니다.
+
 === 일본 오사카 3일 여행 일정 ===
 ```
 
 확인할 점
 
 1. 라운드 2의 질문에 라운드 1의 답(일본 오사카)이 들어감. 앞의 답이 있어야 다음 질문을 만들 수 있다는 뜻임
-2. 세 라운드 뒤에 오사카 3일 일정이 나오면 정상
-3. `--decline`에서는 오류가 아니라 일정 생성을 중단했다는 결과가 나와야 정상
+2. 세 라운드 뒤에 입력한 여행지의 일정이 나오면 정상
 
+입력 줄 사이에 `[travel] 2단계 질문 생성` 같은 서버 기록이 섞여 보일 수 있음.  
+서버가 표준 오류로 남기는 진행 기록이며, 라운드마다 처음부터 다시 계산하므로 같은 줄이 되풀이됨.  
 시작할 때 `[travel] requestState 보호: 임시 키(ephemeral)` 줄이 보이는 것은 정상임.  
 실습용 임시 암호화 키를 쓴다는 안내이며, 실제 운영에서는 `MCP_REQUEST_STATE_KEY` 환경변수로 키를 정함.
 

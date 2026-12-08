@@ -24,6 +24,8 @@ SDK의 listen()이 이 demux를 대신 수행하므로, 사용자는 구독별 a
 관련 교재: 15.MCP.md 2.4.3절(subscriptions/listen), 3.4.1절(변경 알림 구독)
 """
 
+# 파이썬이 함수를 정의할 때 타입 힌트를 바로 계산하지 않고 글자 그대로 보관하게 하는 설정.
+# 실제 타입이 필요한 코드가 있을 때만 그쪽이 나중에 해석함. (이 파일에는 그런 코드가 없어 실행 결과와 상관없음)
 from __future__ import annotations
 
 import asyncio

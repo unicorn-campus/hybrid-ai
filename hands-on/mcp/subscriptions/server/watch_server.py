@@ -31,6 +31,8 @@ STDIO 전송이므로 stdout 출력 금지. 로그는 stderr로만 남김.
 관련 교재: 15.MCP.md 2.4.3절(subscriptions/listen), 3.4절(MCP 서버 알림 실습)
 """
 
+# 파이썬이 함수를 정의할 때 타입 힌트를 바로 계산하지 않고 글자 그대로 보관하게 하는 설정.
+# 실제 타입은 필요한 쪽(여기서는 MCP SDK가 도구 입력 형식을 만들 때)이 나중에 해석함.
 from __future__ import annotations
 
 import asyncio

@@ -24,7 +24,7 @@ STDIO 전송이므로 stdout 출력 금지. 로그는 stderr로만 남김.
 
 [실행 방법]
   이 서버는 직접 실행하지 않음. 클라이언트가 자식 프로세스로 띄워 줌.
-  (hands-on/mcp 폴더에서)  python mrtr/client/client.py --auto
+  (hands-on/mcp 폴더에서)  python mrtr/client/client.py
 
 [처리 흐름] plan_trip 도구 한 번 호출이 실제로는 네 번의 요청으로 이어짐
   요청 1) 클라이언트: tools/call plan_trip {traveler}
@@ -40,12 +40,15 @@ STDIO 전송이므로 stdout 출력 금지. 로그는 stderr로만 남김.
 """
 
 # 아래 import 한 줄 설명
-#   from __future__ import annotations : 타입 힌트를 문자열처럼 늦게 해석하게 하는 파이썬 기능.
-#       Python 버전에 상관없이 `Elicit[Destination]` 같은 타입 표기를 안전하게 쓰게 해 줌.
+#   from __future__ import annotations : 파이썬이 함수를 정의할 때 타입 힌트를 바로 계산하지 않고
+#       글자 그대로 보관하게 하는 설정. 실제 타입은 필요한 쪽(여기서는 MCP SDK와 pydantic)이 나중에 해석함.
+#       그래서 Python 버전에 상관없이 `Elicit[Destination]` 같은 타입 표기를 안전하게 쓸 수 있음.
 from __future__ import annotations
 
 import os
 import sys
+# Annotated: 타입에 꼬리표(부가 정보)를 붙이는 표기. 파이썬은 꼬리표를 읽기만 할 뿐 아무 일도 하지 않음.
+#   이 파일에서는 MCP SDK가 그 꼬리표(Resolve)를 읽고 매개변수 값을 채우는 동작을 함.
 from typing import Annotated, Literal
 
 # MCPServer는 서버 본체, Context는 요청 정보(프로토콜 버전 등)를 담은 객체임.
@@ -178,6 +181,10 @@ async def ask_destination() -> Elicit[Destination]:
 #   서버는 1라운드 답을 기억하지 않고 requestState에 봉인해 앱에 맡겼다가 다시 받아 씀 (교재 2.4.2절)
 # 파이썬 문법: `Annotated[타입, 부가정보]` 는 타입에 꼬리표를 붙이는 문법.
 #   여기서는 "타입은 Destination이고, 값은 Resolve(ask_destination)로 채운다"는 꼬리표임.
+#   파이썬 자체는 이 꼬리표로 아무것도 하지 않음. 실제로 움직이는 쪽은 MCP SDK임.
+#   SDK가 함수를 부르기 전에 꼬리표를 읽고 ask_destination을 먼저 실행해 사용자에게 묻고,
+#   그 답(Destination 객체)을 destination 자리에 넣어 ask_budget을 부름.
+#   그래서 꼬리표를 지우면 SDK가 값을 채울 방법을 몰라 질문 순서가 깨짐.
 async def ask_budget(
     destination: Annotated[Destination, Resolve(ask_destination)],
 ) -> Elicit[Budget]:
@@ -191,6 +198,7 @@ async def ask_budget(
 
 
 # [리졸버 3] 스타일 질문. ask_budget의 결과(2라운드 답)에 의존하므로 3라운드에야 나감.
+#   Annotated[Budget, Resolve(ask_budget)] 꼬리표도 위와 같음. SDK가 이를 읽고 ask_budget의 답을 budget에 넣음.
 async def ask_style(
     budget: Annotated[Budget, Resolve(ask_budget)],
 ) -> Elicit[Style]:
@@ -243,6 +251,8 @@ def _build_itinerary(dest: Destination, budget: Budget, style: Style) -> str:
 # ---------------------------------------------------------------------------
 # @mcp.tool() : 장식자(데코레이터). 아래 함수를 MCP '도구'로 등록함. 함수 이름이 도구 이름(plan_trip)이 되고
 #   매개변수가 input schema가 됨. docstring은 LLM에게 보내는 도구 설명이 됨.
+#   도구를 등록할 때 SDK가 매개변수마다 Annotated 꼬리표를 읽음. Resolve 꼬리표가 붙은 매개변수는
+#   'SDK가 사용자에게 물어 채울 칸'으로 분류해 input schema에서 빼고, 도구가 불리면 리졸버를 실행해 값을 넣음.
 @mcp.tool()
 async def plan_trip(
     traveler: str,
@@ -257,7 +267,7 @@ async def plan_trip(
     destination/budget/style은 Resolve로 채워지므로 input schema에 나타나지 않음.
     """
     # 매개변수 다섯 개의 출처
-    #   traveler    : 일반 매개변수 → LLM(또는 호출자)이 tools/call의 arguments로 직접 줌. 스키마에 보임.
+    #   traveler    : 여행자명. 일반 매개변수 → LLM(또는 호출자)이 tools/call의 arguments로 직접 줌. 스키마에 보임.
     #   destination : Resolve 매개변수 → 리졸버가 사용자에게 물어서 채움. 스키마에 안 보임.
     #   budget      : 위와 같음 (ask_budget 사슬)
     #   style       : 위와 같음. 단 타입이 ElicitationResult라서 거절도 받을 수 있음 (아래 설명)
