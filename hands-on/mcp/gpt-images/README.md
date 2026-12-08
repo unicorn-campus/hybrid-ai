@@ -26,18 +26,10 @@
 
 모든 명령은 저장소의 `hands-on/mcp` 폴더에서 실행함.
 
-기본 실습에서 만든 공용 `.venv`에 이미지 실습 의존성만 추가함.
-
-### Windows PowerShell
+기본 실습에서 만든 공용 `.venv`를 [켠 상태](../README.md#가상환경-설정과-라이브러리-설치)에서 이미지 실습 의존성만 추가함.
 
 ```powershell
-./.venv/Scripts/python.exe -m pip install -r gpt-images/requirements.txt
-```
-
-### macOS와 Linux
-
-```bash
-./.venv/bin/python -m pip install -r gpt-images/requirements.txt
+python -m pip install -r gpt-images/requirements.txt
 ```
 
 ## API 키 준비
@@ -62,16 +54,8 @@ OPENAI_API_KEY=YOUR_OPENAI_API_KEY
 
 서버가 멈춘 것처럼 보여도 정상이며, 확인을 마치면 `Ctrl+C`로 종료함.
 
-### Windows PowerShell
-
 ```powershell
-./.venv/Scripts/python.exe gpt-images/server.py
-```
-
-### macOS와 Linux
-
-```bash
-./.venv/bin/python gpt-images/server.py
+python gpt-images/server.py
 ```
 
 ## Claude Code 또는 Codex에 등록
@@ -79,6 +63,8 @@ OPENAI_API_KEY=YOUR_OPENAI_API_KEY
 아래 명령은 사용자 환경의 MCP 설정을 바꾸므로 필요한 클라이언트 명령 하나만 직접 실행함.
 
 명령을 실행하기 전에 현재 위치가 `hands-on/mcp`인지 확인함.
+
+Claude Code와 Codex가 서버를 직접 실행하며 켜 둔 가상환경은 전달되지 않으므로, 가상환경 Python의 전체 경로로 등록함.
 
 ### Windows PowerShell
 

@@ -1,9 +1,9 @@
-# 실습 5. Tasks 확장
+# 실습 6. Tasks 확장
 
 오래 걸리는 도구를 호출한 뒤 연결을 붙잡고 기다리면 클라이언트가 다른 일을 하기 어렵습니다. Tasks 실습은 먼저
 작업 ID를 받고, 그 ID로 상태를 조회하다가 완료 결과를 받는 흐름을 보여 줍니다.
 
-- [공용 설치와 전체 실행 순서](../../README.md)
+- [공용 설치와 전체 실행 순서](../../README.md#가상환경-설정과-라이브러리-설치)
 - [상세 교재 3.5절](https://github.com/cna-bootcamp/aistudy/blob/main/agentic-ai/textbook/15.MCP.md#35-tasks-실습)
 
 ## 먼저 알아둘 점
@@ -26,13 +26,8 @@ Tasks는 코어 프로토콜이 아니라 공식 확장입니다. 이 예제는 
 ## 실행
 
 ```powershell
-# Windows PowerShell, hands-on/mcp에서 실행
-./.venv/Scripts/python.exe tasks/client/client.py
-```
-
-```bash
-# macOS와 Linux, hands-on/mcp에서 실행
-./.venv/bin/python tasks/client/client.py
+# hands-on/mcp에서, 가상환경을 켠 상태로 실행
+python tasks/client/client.py
 ```
 
 ## 확인할 결과
@@ -68,4 +63,4 @@ Tasks는 코어 프로토콜이 아니라 공식 확장입니다. 이 예제는 
 | 작업 결과 타입을 처리하지 못함 | 클라이언트 확장이 등록됐는지 확인 |
 | 폴링이 끝나지 않음 | 서버 작업이 종료 상태로 바뀌는지, 작업 ID가 같은지 확인 |
 | 완료 결과가 오류로 처리됨 | 완료 응답에 구조화된 결과가 포함되는지 확인 |
-| 모듈을 찾지 못함 | [공용 설치 절차](../../README.md)로 Tasks 요구사항 설치 |
+| 모듈을 찾지 못함 | [공용 설치 절차](../../README.md#가상환경-설정과-라이브러리-설치)로 Tasks 요구사항 설치 |

@@ -1,4 +1,4 @@
-"""날씨 조회 MCP 서버 (MCP Python SDK v2 / MCPServer + STDIO 전송)
+"""날씨 조회 MCP 서버 (MCP Python SDK v2 / MCPServer + Streamable HTTP 전송)
 
 외부 API 연동 도구를 보여주는 예제임.
   - 외부 API : wttr.in (무료, API 키 불필요)
@@ -14,27 +14,38 @@
   이 서버에는 도구만 있고 리소스와 프롬프트는 없음.
 
 [실행 방법]
-  보통 직접 실행하지 않음. simple/client/weather_client.py가 이 파일을 자식 프로세스로 대신 실행함.
-  직접 실행하면 (hands-on/mcp 폴더에서 `python simple/server/weather_server.py`) 요청을 기다리며 멈춰 있음. 정상임.
-  인터넷 연결이 필요함.
+  HTTP 서버이므로 클라이언트보다 먼저, 별도 터미널에서 직접 실행함. (hands-on/mcp 폴더에서)
+    Windows      : ./.venv/Scripts/python.exe simple/server/weather_server.py
+    macOS, Linux : ./.venv/bin/python simple/server/weather_server.py
+  실행하면 http://127.0.0.1:8000/mcp 주소에서 요청을 기다리며 멈춰 있음. 정상임. 끌 때는 Ctrl+C를 누름.
+  그다음 다른 터미널에서 simple/client/weather_client.py를 실행함. 인터넷 연결이 필요함.
+
+[STDIO 방식과 달라진 점]
+  - STDIO : 클라이언트가 서버를 자식 프로세스로 띄우고, 표준 입력과 표준 출력으로 메시지를 주고받음
+  - HTTP  : 서버가 혼자 떠서 주소(http://127.0.0.1:8000/mcp)를 열어 두고, 클라이언트가 그 주소로 POST 요청을 보냄
+  비유하면 STDIO는 "옆자리 동료에게 쪽지 건네기", HTTP는 "가게 주소로 주문 넣기"임.
+  가게(서버)가 열려 있으면 여러 손님(클라이언트)이 어디서든 주문할 수 있음 (교재 2.2.5절 Streamable HTTP)
 
 [처리 흐름] (도구 호출 한 번 기준)
-  1) 클라이언트가 tools/call {"name": "get_weather", "arguments": {"city": "Seoul"}}를 보냄
+  1) 클라이언트가 http://127.0.0.1:8000/mcp 로 HTTP POST를 보냄.
+     본문은 tools/call {"name": "get_weather", "arguments": {"city": "Seoul"}}임
   2) 도구 함수가 _fetch_wttr()를 불러 wttr.in에 HTTP GET 요청을 보내고 JSON 답을 받음
   3) 받은 JSON에서 필요한 값(상태, 기온, 습도 등)만 골라 사람이 읽는 문장으로 만듦
-  4) 그 문장을 SDK가 {"resultType": "complete", "content": [{"type": "text", ...}]} 모양으로 감싸 돌려줌
+  4) 그 문장을 SDK가 {"resultType": "complete", "content": [{"type": "text", ...}]} 모양으로 감싸
+     HTTP 응답(JSON 또는 SSE 스트림)으로 돌려줌
   5) 인터넷 오류나 잘못된 입력이면 예외를 일으키고, SDK가 이를 is_error=True 응답으로 바꿔 돌려줌
 
-[관련 교재 절] 15.MCP.md 2.1절(Stateless 원칙), 2.2.1절(resultType, _meta), 2.2.5절(STDIO 규칙),
+[관련 교재 절] 15.MCP.md 2.1절(Stateless 원칙), 2.2.1절(resultType, _meta), 2.2.5절(Streamable HTTP 규칙),
   2.3절(Tools), 2.9절(SDK v1 -> v2 대응표: Context 주입, httpx2), 3.2절(간단한 MCP 구현)
 
 [v1 -> v2 변경점]
   - from mcp.server.fastmcp import FastMCP  ->  from mcp.server.mcpserver import MCPServer, Context
   - mcp.get_context()                       ->  핸들러 파라미터로 ctx: Context 주입
   - httpx                                   ->  httpx2 (v2 SDK가 의존하는 차세대 httpx 포크)
-  - mcp.run()                               ->  mcp.run(transport="stdio")
+  - mcp.run()                               ->  mcp.run(transport="streamable-http", host=..., port=...)
 
-STDIO 전송에서는 stdout이 JSON-RPC 채널이므로 print() 금지. 로그는 stderr로만 출력함.
+HTTP 전송에서는 stdout이 통신 통로가 아니므로 print()가 통신을 깨뜨리지는 않음.
+그래도 STDIO로 바꿔 실행할 때를 대비해 로그는 stderr로만 출력하는 습관을 유지함.
 """
 
 # 파이썬 3.x에서 타입 힌트를 "나중에 해석하는 글자"로 취급하게 하는 설정임. 타입 힌트를 쓰는 방식만 바꿀 뿐
@@ -60,14 +71,24 @@ mcp = MCPServer(
 WTTR_BASE = "https://wttr.in"   # 날씨 서비스의 기본 주소
 TIMEOUT = 15.0                  # 응답을 최대 몇 초(15초)까지 기다릴지. 넘기면 오류로 처리됨
 
+# 이 MCP 서버가 HTTP 요청을 받을 자리. 클라이언트는 http://{HOST}:{PORT}{MCP_PATH} 주소로 접속함.
+#   - HOST "127.0.0.1": 이 컴퓨터 안에서만 접속을 받음. 다른 컴퓨터에서 접속하게 하려면 "0.0.0.0"으로 바꿔야 함
+#     (그 경우 인증과 방화벽 설정을 함께 챙겨야 함. 학습용으로는 127.0.0.1이 안전함)
+#   - PORT 8000: SDK 기본값임. 다른 프로그램이 이미 쓰고 있으면 다른 번호로 바꾸고 클라이언트 주소도 같이 바꿈
+#   - MCP_PATH "/mcp": 교재 2.2.5절의 단일 엔드포인트. 모든 MCP 메시지가 이 한 주소로 POST됨
+HOST = "127.0.0.1"
+PORT = 8000
+MCP_PATH = "/mcp"
+
 
 # [도우미 함수] _log: 진행 상황을 stderr(오류용 출력 통로)에 한 줄 남김.
 #   - 도구가 아니라 서버 내부에서만 쓰는 함수임. 이름 앞의 밑줄(_)은 "내부용"이라는 관례적 표시임
-#   - print() 기본값은 stdout인데, STDIO 전송에서 stdout은 MCP 메시지가 오가는 전용 통로임. 여기에
-#     아무 글자나 섞으면 클라이언트가 JSON으로 읽지 못해 통신이 깨짐 (교재 2.2.5절 STDIO 규칙)
-#   - 그래서 file=sys.stderr로 보내고, flush=True로 버퍼에 쌓지 않고 즉시 내보냄
+#   - HTTP 전송에서는 메시지가 네트워크(HTTP)로 오가므로 stdout에 글자를 써도 통신이 깨지지 않음.
+#     다만 STDIO 전송에서는 stdout이 MCP 메시지 전용 통로라 글자를 섞으면 통신이 깨짐 (교재 2.2.5절 STDIO 규칙).
+#     어느 방식으로 실행해도 안전하도록 로그는 stderr로 보내는 습관을 유지함
+#   - flush=True로 버퍼에 쌓지 않고 즉시 내보냄. 서버 터미널에서 요청이 올 때마다 바로 보임
 def _log(message: str) -> None:
-    """STDIO 전송에서는 stdout을 쓸 수 없으므로 stderr로만 로그를 남김."""
+    """서버 터미널의 stderr에 로그를 한 줄 남김."""
     print(message, file=sys.stderr, flush=True)
 
 
@@ -106,7 +127,7 @@ async def get_weather(city: str, ctx: Context) -> str:
     #  봉투(요청)가 바뀌면 값도 바뀔 수 있음. 교재 2.2.1절의 요청 _meta)
     #
     # 참고: ctx.info()/ctx.log()의 Logging 기능은 2026-07-28에서 폐기 예정(SEP-2577)이며
-    #       호출 시 MCPDeprecationWarning이 발생함. 스펙 권고대로 stdio 서버는 stderr에 로그를 남김.
+    #       호출 시 MCPDeprecationWarning이 발생함. 그래서 서버 자신의 stderr에 로그를 남김.
     _log(f"[weather] 요청 수신 city={city} protocol={ctx.protocol_version}")
 
     # try/except: "시도해 보고, 오류가 나면 이쪽에서 처리하라"는 문법임. 인터넷은 언제든 끊길 수 있으므로 필요함.
@@ -177,5 +198,7 @@ async def get_forecast(city: str, days: int = 3) -> str:
 
 # 이 파일을 직접 실행할 때만 서버를 구동함. __name__ 이 "__main__"이면 직접 실행한 경우임.
 if __name__ == "__main__":
-    # stdio 전송: stdin으로 요청을 읽고 stdout으로 응답을 씀. 클라이언트가 stdin을 닫을 때까지 계속 대기함.
-    mcp.run(transport="stdio")
+    _log(f"[weather] HTTP 서버 시작: http://{HOST}:{PORT}{MCP_PATH}  (끄려면 Ctrl+C)")
+    # streamable-http 전송: SDK가 웹 서버(uvicorn)를 띄우고 HOST:PORT의 MCP_PATH 주소에서 POST 요청을 받음.
+    # 요청 하나마다 도구를 실행하고 HTTP 응답으로 결과를 돌려줌. Ctrl+C로 끌 때까지 계속 대기함.
+    mcp.run(transport="streamable-http", host=HOST, port=PORT, streamable_http_path=MCP_PATH)

@@ -1,38 +1,43 @@
-"""날씨 서버 연결 테스트 클라이언트 — MCP Python SDK v2
+"""날씨 서버 연결 테스트 클라이언트 — MCP Python SDK v2 / Streamable HTTP 전송
 
-wttr.in 외부 API를 호출하는 weather_server.py에 연결하여 도구 2종을 실행함.
+wttr.in 외부 API를 호출하는 weather_server.py에 HTTP 주소(http://127.0.0.1:8000/mcp)로 연결하여 도구 2종을 실행함.
 네트워크가 필요하며, wttr.in이 일시적으로 응답하지 않으면 실패할 수 있음.
 
 [이 파일이 하는 일]
-  client.py(계산기 클라이언트)와 같은 구조임. 다른 점은 연결 대상이 weather_server.py이고,
-  리소스와 프롬프트 없이 도구만 호출한다는 점임. 연결 방법과 async/await 문법 설명은 client.py의 주석에
-  자세히 있으므로 여기서는 날씨 서버를 다루는 부분을 중심으로 설명함.
+  client.py(계산기 클라이언트)와 같은 구조임. 다른 점은 세 가지임.
+    - 연결 대상이 weather_server.py임
+    - 리소스와 프롬프트 없이 도구만 호출함
+    - 서버를 자식 프로세스로 띄우지 않고, 이미 떠 있는 서버의 HTTP 주소로 접속함 (Streamable HTTP 전송)
+  async/await 문법 설명은 client.py의 주석에 자세히 있으므로 여기서는 날씨 서버를 다루는 부분을 중심으로 설명함.
 
-[실행 방법]
-  hands-on/mcp 폴더에서 `python simple/client/weather_client.py` (인터넷 연결 필요).
-  서버를 먼저 켤 필요 없음. 클라이언트가 weather_server.py를 자식 프로세스로 실행함.
+[실행 방법] (인터넷 연결 필요, 모두 hands-on/mcp 폴더에서 실행)
+  1) 터미널 A에서 서버를 먼저 켬 : ./.venv/Scripts/python.exe simple/server/weather_server.py
+  2) 터미널 B에서 클라이언트 실행 : ./.venv/Scripts/python.exe simple/client/weather_client.py
+  (macOS, Linux는 ./.venv/Scripts/python.exe 대신 ./.venv/bin/python)
+  서버가 꺼져 있으면 접속하지 못했다는 안내를 출력하고 끝남.
 
 [처리 흐름]
-  1) weather_server.py를 STDIO 서버로 띄워 연결함 (연결할 때 SDK가 server/discover를 수행)
+  1) http://127.0.0.1:8000/mcp 에 접속함 (연결할 때 SDK가 server/discover 요청을 POST로 보냄)
   2) tools/list로 도구 2개(get_weather, get_forecast)를 조회함
   3) get_weather('Seoul') 호출 -> 정상 응답 기대
   4) get_forecast('Busan', days=2) 호출 -> 정상 응답 기대
   5) get_forecast('Busan', days=5) 호출 -> 서버가 입력을 거부하므로 is_error=True 응답 기대
 
-[관련 교재 절] 15.MCP.md 2.2.5절(STDIO), 2.3절(Tools), 2.9절(SDK v1 -> v2 대응표), 3.2절(간단한 MCP 구현)
+[관련 교재 절] 15.MCP.md 2.2.5절(Streamable HTTP), 2.3절(Tools), 2.9절(SDK v1 -> v2 대응표), 3.2절(간단한 MCP 구현)
 """
 
 import asyncio
 import sys
-from pathlib import Path
 
-from mcp import Client, StdioServerParameters, stdio_client
+# httpx2: SDK가 HTTP 통신에 쓰는 라이브러리. 여기서는 "서버에 접속하지 못함" 오류(ConnectError)를 알아보려고 가져옴.
+import httpx2
+from mcp import Client
+# streamable_http_client: 주어진 URL로 Streamable HTTP 연결을 만들어 주는 함수 (STDIO의 stdio_client에 해당)
+from mcp.client.streamable_http import streamable_http_client
 
-# 이 파일의 위치(simple/client)에서 한 칸 위(simple)로 올라가 server/weather_server.py를 가리킴.
-# 절대경로를 쓰면 어느 폴더에서 실행해도 서버를 찾음 (client.py와 같은 방식).
-SERVER_SCRIPT = Path(__file__).resolve().parent.parent / "server" / "weather_server.py"
-# 서버가 한글을 주고받을 때 글자가 깨지지 않도록 UTF-8을 쓰라고 자식 프로세스에 전달하는 환경변수임.
-SERVER_ENV = {"PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
+# 접속할 서버 주소. weather_server.py의 HOST, PORT, MCP_PATH와 같아야 함.
+# STDIO 방식에서는 "서버 파일 경로"를 알아야 했지만, HTTP 방식에서는 "서버 주소"만 알면 됨.
+SERVER_URL = "http://127.0.0.1:8000/mcp"
 
 
 # [도우미 함수] _text: 응답의 콘텐츠 조각 리스트에서 text만 뽑아 한 문자열로 합침.
@@ -43,15 +48,10 @@ def _text(blocks) -> str:
 
 # [메인 함수] main: 날씨 서버에 연결해 도구 목록을 보고, 도구를 세 번 호출해 결과를 출력함.
 async def main() -> None:
-    # 서버를 어떤 명령으로 실행할지 정함: 지금 쓰는 파이썬으로 weather_server.py를 실행함.
-    params = StdioServerParameters(
-        command=sys.executable,
-        args=[str(SERVER_SCRIPT)],
-        env=SERVER_ENV,
-    )
-
-    # `async with`: 블록 시작 때 서버를 띄워 연결하고, 블록이 끝나면 연결과 서버 프로세스를 정리함.
-    async with Client(stdio_client(params)) as client:
+    # `async with`: 블록 시작 때 서버 주소로 접속하고, 블록이 끝나면 연결을 정리함.
+    # STDIO 때와 달리 서버 프로세스를 띄우거나 끄지 않음. 서버는 블록이 끝난 뒤에도 계속 떠 있음.
+    # 매 요청은 SERVER_URL로 가는 별도의 HTTP POST가 됨 (교재 2.2.5절 요청 규칙 1)
+    async with Client(streamable_http_client(SERVER_URL)) as client:
         # server/discover로 받아 둔 서버 이름(weather_server.py의 MCPServer("Weather")의 "Weather")을 출력함.
         print(f"서버 연결 완료: {client.server_info.name}")
 
@@ -85,6 +85,25 @@ async def main() -> None:
         print(f"  메시지  : {_text(result.content)}")
 
 
+# [도우미 함수] _is_connect_error: 오류 안에 "서버에 접속하지 못함"(httpx2.ConnectError)이 들어 있는지 확인함.
+#   SDK는 내부에서 여러 작업을 함께 돌리므로, 접속 오류가 ExceptionGroup(오류 묶음)에 싸여 올라올 수 있음.
+#   그래서 묶음이면 안쪽 오류들을 하나씩 열어 봄.
+def _is_connect_error(exc: BaseException) -> bool:
+    if isinstance(exc, httpx2.ConnectError):
+        return True
+    if isinstance(exc, BaseExceptionGroup):
+        return any(_is_connect_error(inner) for inner in exc.exceptions)
+    return False
+
+
 # 이 파일을 직접 실행할 때만 main()을 수행함. asyncio.run이 비동기 함수 main()을 실행해 줌.
 if __name__ == "__main__":
-    asyncio.run(main())
+    try:
+        asyncio.run(main())
+    except Exception as exc:
+        # 가장 흔한 실수는 서버를 켜지 않고 클라이언트부터 실행하는 것임. 이 경우에만 알기 쉬운 안내를 보여 줌.
+        if not _is_connect_error(exc):
+            raise
+        print(f"서버({SERVER_URL})에 접속하지 못했습니다.", file=sys.stderr)
+        print("다른 터미널에서 weather_server.py를 먼저 실행했는지 확인하세요.", file=sys.stderr)
+        sys.exit(1)

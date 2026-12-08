@@ -1,9 +1,9 @@
-# 실습 4와 6. 변경 알림, 진행률과 로그
+# 실습 4와 5. 변경 알림, 진행률과 로그
 
 두 실습은 같은 서버를 사용하지만 알림이 도착하는 통로가 다릅니다. 리소스와 도구 목록이 바뀌었다는 알림은
 구독 스트림으로 받고, 특정 도구 요청의 진행률과 로그는 그 요청의 응답 흐름으로 받습니다.
 
-- [공용 설치와 전체 실행 순서](../../README.md)
+- [공용 설치와 전체 실행 순서](../../README.md#가상환경-설정과-라이브러리-설치)
 - [상세 교재 3.4절](https://github.com/cna-bootcamp/aistudy/blob/main/agentic-ai/textbook/15.MCP.md#34-변경-알림-구독-실습)
 
 ## 파일 구성
@@ -22,13 +22,8 @@
 ### 실행
 
 ```powershell
-# Windows PowerShell, hands-on/mcp에서 실행
-./.venv/Scripts/python.exe subscriptions/client/client.py
-```
-
-```bash
-# macOS와 Linux, hands-on/mcp에서 실행
-./.venv/bin/python subscriptions/client/client.py
+# hands-on/mcp에서, 가상환경을 켠 상태로 실행
+python subscriptions/client/client.py
 ```
 
 ### 확인할 결과
@@ -40,18 +35,13 @@
 
 실행 중 `server/data/notes.txt`에 학습용 메모가 추가됩니다. 다시 실행하면 이전 실행에서 추가한 줄도 함께 보일 수 있습니다.
 
-## 실습 6. 요청별 진행률과 로그
+## 실습 5. 진행률과 로그 알림
 
 ### 실행
 
 ```powershell
-# Windows PowerShell, hands-on/mcp에서 실행
-./.venv/Scripts/python.exe subscriptions/client/request_scoped_client.py
-```
-
-```bash
-# macOS와 Linux, hands-on/mcp에서 실행
-./.venv/bin/python subscriptions/client/request_scoped_client.py
+# hands-on/mcp에서, 가상환경을 켠 상태로 실행
+python subscriptions/client/request_scoped_client.py
 ```
 
 ### 확인할 결과
@@ -80,4 +70,4 @@ OpenTelemetry 같은 대안을 검토합니다.
 | 진행률이 없음 | 도구 호출에 진행률 콜백이 전달됐는지 확인 |
 | 로그가 없음 | 클라이언트가 로그 수준을 지정했는지 확인 |
 | 메모 내용이 예상보다 많음 | `notes.txt`에 이전 실행 결과가 남아 있는지 확인 |
-| 모듈을 찾지 못함 | [공용 설치 절차](../../README.md)로 구독 요구사항 설치 |
+| 모듈을 찾지 못함 | [공용 설치 절차](../../README.md#가상환경-설정과-라이브러리-설치)로 구독 요구사항 설치 |

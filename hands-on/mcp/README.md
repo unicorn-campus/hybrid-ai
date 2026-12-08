@@ -1,137 +1,459 @@
-# MCP 실습 시작하기
+# MCP 실습
 
-이 실습은 MCP 서버와 클라이언트가 요청과 응답을 주고받는 과정을 직접 확인하기 위해 준비했습니다.
-계산기처럼 단순한 호출부터 여러 번 질문하는 MRTR, 알림, 오래 걸리는 Tasks까지 차례로 실행합니다.
+MCP 서버와 클라이언트가 요청과 응답을 주고받는 과정을 직접 실행해 확인하는 실습임.  
+계산기처럼 단순한 호출부터 MRTR, 변경 알림, 진행률과 로그, 오래 걸리는 작업(Tasks)까지 차례로 실행함.
 
-각 클라이언트는 해당 실습의 서버를 자식 프로세스로 실행합니다. 서버를 별도 터미널에서 먼저 실행할 필요가 없습니다.
+| 순서 | 실습 | 서버를 먼저 켜나 |
+|---|---|---|
+| 준비 | [가상환경 설정과 라이브러리 설치](#가상환경-설정과-라이브러리-설치) | 해당 없음 |
+| 1 | [간단한 MCP 구현: stdio](#실습-1-간단한-mcp-구현-stdio) | 아니요(클라이언트가 서버를 띄움) |
+| 2 | [간단한 MCP 구현: HTTP](#실습-2-간단한-mcp-구현-http) | 예(터미널 2개) |
+| 3 | [MRTR 실습](#실습-3-mrtr-실습) | 아니요 |
+| 4 | [변경 알림 구독 실습](#실습-4-변경-알림-구독-실습) | 아니요 |
+| 5 | [진행률과 로그 알림](#실습-5-진행률과-로그-알림) | 아니요 |
+| 6 | [Tasks 실습](#실습-6-tasks-실습) | 아니요 |
+| 추가 | [이미지 생성 MCP 개발](#추가-실습-이미지-생성-mcp-개발) | 아니요(API 키 필요) |
 
-## 준비 사항
+개념 설명은 아래 교재를 함께 참고함.  
+[MCP 교재 3.1절부터 3.5절](https://github.com/cna-bootcamp/aistudy/blob/main/agentic-ai/textbook/15.MCP.md#31-개발-환경-설정)
 
-- Python 3.11 이상 권장
-- 인터넷 연결은 패키지 설치와 날씨 실습에 필요
-- 기본 여섯 실습에는 Docker, 데이터베이스와 API 키가 필요하지 않음
-- 추가 이미지 실습에는 OpenAI API 키와 인터넷 연결이 필요하며 호출 비용이 발생할 수 있음
-- 명령을 시작하는 위치: 이 저장소의 `hands-on/mcp` 폴더
+## 가상환경 설정과 라이브러리 설치
 
-네 실습은 MCP Python SDK 2.x 계열을 사용합니다. 하나의 공용 가상환경에 요구사항을 함께 설치하면 됩니다.
-아래 여섯 진입점은 MCP Python SDK 2.3.0 환경에서 실행을 확인했습니다.
+### 준비 사항
 
-### Windows PowerShell
+- Python 3.11 이상
+- 인터넷 연결: 라이브러리 설치와 실습 2(날씨)에 필요
+- 기본 실습 6개에는 Docker, 데이터베이스, API 키가 필요 없음
+- 모든 명령은 저장소의 `hands-on/mcp` 폴더에서 실행
 
-저장소 루트에서 다음 명령을 실행합니다.
+### 1단계. 가상환경 만들고 켜기
+
+가상환경은 이 실습 전용 Python 공간임. PC에 이미 깔린 다른 버전의 MCP 라이브러리와 섞이지 않게 막아 줌.
+
+Windows PowerShell
 
 ```powershell
 Set-Location hands-on/mcp
 python -m venv .venv
-./.venv/Scripts/python.exe -m pip install --upgrade pip
-./.venv/Scripts/python.exe -m pip install `
-  -r simple/client/requirements.txt `
-  -r mrtr/client/requirements.txt `
-  -r subscriptions/client/requirements.txt `
-  -r tasks/client/requirements.txt
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+.\.venv\Scripts\Activate.ps1
 ```
 
-PowerShell 실행 정책을 바꾸거나 가상환경을 활성화하지 않아도 됩니다. 아래처럼 가상환경의 Python을 직접 실행합니다.
+`Set-ExecutionPolicy` 줄은 켜기 스크립트가 막히지 않게 하는 설정이며, 지금 연 창에만 적용되고 창을 닫으면 원래대로 돌아감.
 
-### macOS와 Linux
-
-저장소 루트에서 다음 명령을 실행합니다.
+macOS와 Linux
 
 ```bash
 cd hands-on/mcp
 python3 -m venv .venv
-./.venv/bin/python -m pip install --upgrade pip
-./.venv/bin/python -m pip install \
-  -r simple/client/requirements.txt \
-  -r mrtr/client/requirements.txt \
-  -r subscriptions/client/requirements.txt \
-  -r tasks/client/requirements.txt
+source .venv/bin/activate
 ```
 
-## 실습 실행 순서
+켜지면 프롬프트 앞에 `(.venv)`가 붙음. 이 상태에서 `python`은 가상환경의 Python을 가리킴.  
+**새 터미널을 열 때마다** 켜기 명령(`.\.venv\Scripts\Activate.ps1` 또는 `source .venv/bin/activate`)을 다시 실행함.  
+가상환경은 처음 한 번만 만들면 되므로 `python -m venv .venv`는 다시 실행하지 않음.
 
-다음 명령은 모두 `hands-on/mcp`에서 실행합니다.
+### 2단계. 라이브러리 설치
 
-| 순서 | 실습 | 성공하면 보이는 내용 |
-|---|---|---|
-| 1 | 계산기 | 도구 목록, 계산 결과, 오류 처리, 리소스와 프롬프트 |
-| 2 | 날씨 | 서울 현재 날씨와 부산 예보, 잘못된 일수의 검증 오류 |
-| 3 | MRTR | 여행지, 예산, 스타일을 차례로 묻는 세 라운드와 최종 일정 |
-| 4 | 변경 알림 | 리소스 변경과 도구 목록 변경을 구독별로 나누어 수신 |
-| 5 | 진행률과 로그 | 요청 응답에서 알림 수신, 구독 스트림 수신 0건 확인 |
-| 6 | Tasks | 완료, 실패, 취소와 확장 미사용 대조 시나리오 |
-
-### Windows PowerShell
+가상환경을 켠 상태에서 실행함. 여기부터는 Windows와 macOS 명령이 같음.
 
 ```powershell
-./.venv/Scripts/python.exe simple/client/client.py
-./.venv/Scripts/python.exe simple/client/weather_client.py
-./.venv/Scripts/python.exe mrtr/client/client.py --auto
-./.venv/Scripts/python.exe subscriptions/client/client.py
-./.venv/Scripts/python.exe subscriptions/client/request_scoped_client.py
-./.venv/Scripts/python.exe tasks/client/client.py
+python -m pip install --upgrade pip
+python -m pip install -r simple/client/requirements.txt
+python -m pip install -r mrtr/client/requirements.txt
+python -m pip install -r subscriptions/client/requirements.txt
+python -m pip install -r tasks/client/requirements.txt
 ```
 
-### macOS와 Linux
-
-```bash
-./.venv/bin/python simple/client/client.py
-./.venv/bin/python simple/client/weather_client.py
-./.venv/bin/python mrtr/client/client.py --auto
-./.venv/bin/python subscriptions/client/client.py
-./.venv/bin/python subscriptions/client/request_scoped_client.py
-./.venv/bin/python tasks/client/client.py
-```
-
-날씨 실습은 무료 서비스인 [wttr.in](https://wttr.in)에 연결합니다. API 키는 필요하지 않지만 인터넷 연결이나
-서비스 상태에 따라 응답이 늦거나 실패할 수 있습니다.
-
-## 실습별 상세 안내
-
-- [계산기와 날씨](simple/client/README.md)
-- [MRTR 여행 플래너](mrtr/client/README.md)
-- [변경 알림과 요청별 진행률 및 로그](subscriptions/client/README.md)
-- [Tasks 확장](tasks/client/README.md)
-
-### 추가 실습: 이미지 생성과 편집
-
-[GPT Image MCP](gpt-images/README.md)는 MCP 서버가 외부 이미지 API와 연결되는 과정을 다룸.
-
-기본 실습의 공용 가상환경을 만든 뒤 다음 의존성만 추가 설치함.
+### 3단계. 설치 확인
 
 ```powershell
-# Windows PowerShell
-./.venv/Scripts/python.exe -m pip install -r gpt-images/requirements.txt
+python -c "import importlib.metadata as m; print(m.version('mcp'))"
 ```
 
-```bash
-# macOS와 Linux
-./.venv/bin/python -m pip install -r gpt-images/requirements.txt
+`2.3.0`처럼 2로 시작하는 버전이 나오면 준비 완료. 아래 실습은 MCP Python SDK 2.3.0에서 실행을 확인함.
+
+## 실습 1. 간단한 MCP 구현: stdio
+
+### 무엇을 실습하나
+
+- 계산기 서버가 MCP의 세 가지 기능인 도구(Tools), 리소스(Resources), 프롬프트(Prompts)를 제공하는 기본 구조
+- 클라이언트가 서버를 자식 프로세스로 띄워 표준 입출력(stdio)으로 주고받는 방식이라 서버를 따로 켜지 않음
+- 파일: `simple/server/calc_server.py`(서버), `simple/client/client.py`(클라이언트)
+
+### 실행 방법
+
+```powershell
+python simple/client/client.py
 ```
 
-서버 개발 지시문은 [GPT Image MCP 개발 프롬프트](gpt-images/PROMPT.md)에서 확인 가능.
-
-API 키는 대화창에 입력하지 않고 `gpt-images/.env` 또는 `OPENAI_API_KEY` 환경변수에 직접 설정함.
-
-전체 개념 설명은
-[MCP 교재 3.1절부터 3.5절](https://github.com/cna-bootcamp/aistudy/blob/main/agentic-ai/textbook/15.MCP.md#31-개발-환경-설정)을
-함께 참고합니다.
-
-## MRTR 실행 모드
-
-MRTR은 같은 프로그램을 세 가지 방식으로 실행할 수 있습니다.
+### 실행 결과
 
 ```text
---auto         준비된 답으로 세 라운드를 자동 실행
---interactive  여행지, 예산과 스타일을 콘솔에서 직접 입력
---decline      마지막 질문을 거절했을 때의 분기 확인
+서버 연결 완료 (initialize 없이 바로 사용 — stateless)
+
+=== 사용 가능한 도구 ===
+  - add: 두 수를 더함.
+  - subtract: 두 수를 뺌.
+  - multiply: 두 수를 곱함.
+  - divide: 두 수를 나눔. 0으로 나누면 ValueError 발생.
+
+=== 도구 호출: add(3, 5) ===
+  content          : 8.0
+  structured_content: {'result': 8.0}
+
+=== 도구 호출(에러): divide(1, 0) ===
+  is_error: True
+  메시지  : Error executing tool divide
+
+=== 리소스 읽기: calc://history ===
+  1. 3.0 + 5.0 = 8.0
+2. 10.0 ÷ 3.0 = 3.3333333333333335
+
+=== 프롬프트 조회: math_prompt ===
+  다음 수학 문제를 단계별로 풀어주세요.
 ```
 
-`--auto`가 기본 모드입니다. 처음에는 자동 모드로 전체 흐름을 확인한 뒤 다른 모드를 실행하는 편이 쉽습니다.
+확인할 점
+
+1. 도구 4개, 리소스 2개(`calc://history`, `calc://info`), 프롬프트 1개(`math_prompt`)가 목록에 나옴
+2. `add(3, 5)`는 `8.0`을 돌려주고, `divide(1, 0)`은 정상 결과 대신 오류 결과(`is_error: True`)를 돌려줌
+3. `calc://history`에 앞서 실행한 계산이 순서대로 쌓임
+
+중간에 `ERROR Tool 'divide' raised an unexpected`로 시작하는 긴 오류 기록이 보여도 정상임.  
+0으로 나누기를 일부러 실행한 단계에서 서버가 표준 오류로 남기는 기록이며, 프로그램은 끝까지 실행됨.
+
+### Claude Code 또는 Codex에 등록(선택)
+
+stdio 서버는 Claude Code나 Codex가 직접 실행함. 켜 둔 가상환경이 전달되지 않으므로 가상환경 Python의 전체 경로로 등록함.  
+아래 명령은 내 PC의 MCP 설정을 바꾸므로, 쓰는 도구의 명령 하나만 `hands-on/mcp`에서 실행함.
+
+Windows PowerShell
+
+```powershell
+claude mcp add calc -- "$PWD\.venv\Scripts\python.exe" "$PWD\simple\server\calc_server.py"
+codex mcp add calc -- "$PWD\.venv\Scripts\python.exe" "$PWD\simple\server\calc_server.py"
+```
+
+macOS와 Linux
+
+```bash
+claude mcp add calc -- "$(pwd)/.venv/bin/python" "$(pwd)/simple/server/calc_server.py"
+codex mcp add calc -- "$(pwd)/.venv/bin/python" "$(pwd)/simple/server/calc_server.py"
+```
+
+등록한 뒤 「3 더하기 5를 계산기 도구로 계산해 줘」처럼 요청해 `add` 도구가 불리는지 확인함.  
+Claude Code에서는 `/mcp`, Codex에서는 `codex mcp list`로 연결 상태를 볼 수 있음.
+
+## 실습 2. 간단한 MCP 구현: HTTP
+
+### 무엇을 실습하나
+
+- 날씨 서버가 무료 예보 서비스 [wttr.in](https://wttr.in)을 불러 현재 날씨와 3일 예보를 돌려주는 구조
+- Streamable HTTP 방식이라 서버를 먼저 켜 두고, 클라이언트가 주소(`http://127.0.0.1:8000/mcp`)로 접속함
+- 모든 MCP 메시지가 `/mcp` 한 주소로 POST되는 것을 서버 기록으로 확인
+- 파일: `simple/server/weather_server.py`(서버), `simple/client/weather_client.py`(클라이언트)
+
+### 실행 방법
+
+터미널 2개를 쓰며, **두 터미널 모두 가상환경을 켠 상태**여야 함.
+
+```powershell
+# 터미널 A: 서버를 켜 둠. 끌 때는 Ctrl+C
+python simple/server/weather_server.py
+```
+
+```powershell
+# 터미널 B: 클라이언트 실행
+python simple/client/weather_client.py
+```
+
+### 실행 결과
+
+터미널 B(클라이언트)
+
+```text
+서버 연결 완료: Weather
+
+=== 도구 목록 ===
+  - get_weather: 도시 이름으로 현재 날씨를 조회함. 예: get_weather("Seoul")
+  - get_forecast: 도시의 일별 예보를 조회함. days는 1~3만 유효함 (wttr.in 제공 범위).
+
+=== get_weather('Seoul') ===
+  is_error: False
+Chongdong, South Korea 현재 날씨
+- 상태: Patchy rain nearby
+- 기온: 7°C (체감 5°C)
+
+=== get_forecast('Busan', days=2) ===
+  is_error: False
+Yangchong 2Dong 2일 예보
+- 2026-12-08: Patchy rain nearby, 최저 11°C / 최고 14°C
+- 2026-12-09: Patchy rain nearby, 최저 9°C / 최고 11°C
+
+=== get_forecast('Busan', days=5)  → 검증 실패 기대 ===
+  is_error: True
+```
+
+터미널 A(서버)
+
+```text
+[weather] HTTP 서버 시작: http://127.0.0.1:8000/mcp  (끄려면 Ctrl+C)
+INFO:     127.0.0.1:53646 - "POST /mcp HTTP/1.1" 200 OK
+```
+
+확인할 점
+
+1. 서울 현재 날씨와 부산 2일 예보가 나옴. 날씨 값과 지명 표기는 실행하는 날과 wttr.in 응답에 따라 다름
+2. `days=5`는 허용 범위(1일에서 3일)를 넘으므로 오류 결과(`is_error: True`)가 나와야 정상
+3. 서버 터미널에 요청마다 `"POST /mcp HTTP/1.1" 200 OK` 줄이 찍힘
+
+### Claude Code 또는 Codex에 등록(선택)
+
+HTTP 서버는 Python 경로 대신 주소로 등록함. 등록한 도구가 서버를 대신 켜 주지 않으므로 터미널 A의 서버를 켜 둔 채 진행함.
+
+```powershell
+claude mcp add --transport http weather http://127.0.0.1:8000/mcp
+codex mcp add weather --url http://127.0.0.1:8000/mcp
+```
+
+등록한 뒤 「서울 날씨 알려 줘」처럼 요청해 `get_weather` 도구가 불리는지 확인함.
+
+## 실습 3. MRTR 실습
+
+### 무엇을 실습하나
+
+- 여행 플래너 서버가 필요한 정보를 한 번에 받지 않고, 앞의 답을 보고 다음 질문을 만들어 단계별로 되묻는 흐름
+- 서버가 「추가 입력 필요(`input_required`)」로 응답하면, 클라이언트가 답을 채워 새 요청으로 다시 보냄(MRTR)
+- 서버는 진행 상태(`requestState`)를 암호화해 클라이언트에 맡기고, 돌려받을 때 변조, 만료, 요청 일치 여부를 확인
+- 파일: `mrtr/server/travel_server.py`(서버), `mrtr/client/client.py`(클라이언트)
+
+### 실행 방법
+
+```powershell
+python mrtr/client/client.py --auto
+```
+
+처음에는 준비된 답으로 자동 실행하는 `--auto`로 전체 흐름을 봄. 다른 두 모드는 그다음에 실행함.
+
+```powershell
+python mrtr/client/client.py --interactive
+python mrtr/client/client.py --decline
+```
+
+| 모드 | 하는 일 |
+|---|---|
+| `--auto` | 준비된 답으로 세 라운드를 자동 실행 |
+| `--interactive` | 여행지, 예산, 스타일을 콘솔에서 직접 입력 |
+| `--decline` | 마지막 질문을 거절했을 때의 처리 확인 |
+
+### 실행 결과
+
+`--auto` 실행
+
+```text
+=== plan_trip 호출 시작 (LLM이 채우는 인자는 traveler 하나뿐) ===
+
+  [MRTR 라운드 1] 서버가 추가 입력을 요청함 (resultType=input_required)
+    질문: 어느 국가, 어느 도시로 여행하시나요?
+    -> accept 반환: {'country': '일본', 'city': '오사카'}
+
+  [MRTR 라운드 2] 서버가 추가 입력을 요청함 (resultType=input_required)
+    질문: 일본 오사카 여행의 기간(일)과 1인 예산(만원)을 알려주세요.
+    -> accept 반환: {'days': 3, 'budget_manwon': 90}
+
+  [MRTR 라운드 3] 서버가 추가 입력을 요청함 (resultType=input_required)
+    질문: 3일 일정의 여행 스타일과 동행자 수를 알려주세요.
+    -> accept 반환: {'style': '미식', 'companions': 1}
+
+=== 최종 결과 ===
+  is_error: False
+=== 일본 오사카 3일 여행 일정 ===
+```
+
+확인할 점
+
+1. 라운드 2의 질문에 라운드 1의 답(일본 오사카)이 들어감. 앞의 답이 있어야 다음 질문을 만들 수 있다는 뜻임
+2. 세 라운드 뒤에 오사카 3일 일정이 나오면 정상
+3. `--decline`에서는 오류가 아니라 일정 생성을 중단했다는 결과가 나와야 정상
+
+시작할 때 `[travel] requestState 보호: 임시 키(ephemeral)` 줄이 보이는 것은 정상임.  
+실습용 임시 암호화 키를 쓴다는 안내이며, 실제 운영에서는 `MCP_REQUEST_STATE_KEY` 환경변수로 키를 정함.
+
+## 실습 4. 변경 알림 구독 실습
+
+### 무엇을 실습하나
+
+- `subscriptions/listen`으로 알림 통로(구독 스트림)를 열어 두고, 서버 쪽 변경을 알림으로 받는 흐름
+- 구독 2개를 따로 엶. 구독 A는 메모 리소스(`watch://notes`) 변경만, 구독 B는 도구 목록 변경만 받음
+- 알림에는 「바뀌었다」는 신호만 있으므로, 받은 뒤 최신 내용을 다시 조회함(리소스는 `resources/read`, 도구는 `tools/list`)
+- 파일: `subscriptions/server/watch_server.py`(서버), `subscriptions/client/client.py`(클라이언트)
+
+### 실행 방법
+
+```powershell
+python subscriptions/client/client.py
+```
+
+### 실행 결과
+
+```text
+[구독 A] 열림. 서버가 수락한 필터: ... resource_subscriptions=['watch://notes']
+[구독 B] 열림. 서버가 수락한 필터: tools_list_changed=True ...
+
+--- 변경 1: 메모 추가 (구독 A만 반응해야 함) ---
+[구독 A] 이벤트 #1: ResourceUpdated ResourceUpdated(uri='watch://notes')
+[구독 A] 재조회 결과:
+[12:16:26] MCP 2026-07-28 학습 시작
+
+--- 변경 2: 도구 추가 (구독 B만 반응해야 함) ---
+[구독 B] 이벤트 #1: ToolsListChanged ToolsListChanged()
+[구독 B] 재조회 결과: ['append_note', 'add_greeting_tool', 'remove_greeting_tool', 'long_task', 'greet_hong']
+
+--- 변경 4: 도구 제거 (구독 B만 반응해야 함) ---
+[구독 B] 이벤트 #2: ToolsListChanged ToolsListChanged()
+[구독 B] 재조회 결과: ['append_note', 'add_greeting_tool', 'remove_greeting_tool', 'long_task']
+```
+
+확인할 점
+
+1. 메모를 바꾸면 구독 A만, 도구를 더하거나 빼면 구독 B만 반응함
+2. 알림을 받은 뒤 다시 조회한 결과에 바뀐 내용(새 메모 줄, `greet_hong` 도구의 추가와 제거)이 보임
+3. 이벤트마다 어느 구독에서 왔는지(구독 A 또는 B) 구분됨
+
+메모 시각은 실행할 때마다 다름. `[watch]`로 시작하는 줄은 서버가 표준 오류로 남기는 진행 기록임.
+
+## 실습 5. 진행률과 로그 알림
+
+### 무엇을 실습하나
+
+- 진행률과 로그 알림은 구독 스트림이 아니라 **그 요청의 응답 흐름**으로 온다는 점
+- 구독 스트림을 열어 둔 채 진행률과 로그를 내는 도구(`long_task`)를 호출하고, 구독 스트림에는 0건이 오는지 확인
+- 진행률을 요청하지 않거나 로그 수준을 정하지 않으면 해당 알림이 오지 않는 것도 확인
+- 파일: 실습 4와 같은 서버, `subscriptions/client/request_scoped_client.py`(클라이언트)
+
+### 실행 방법
+
+```powershell
+python subscriptions/client/request_scoped_client.py
+```
+
+### 실행 결과
+
+```text
+[A] 진행률·로그 옵트인 상태로 long_task 호출
+    [진행률] 1.0/4.0 - 1/4 단계 완료
+    [로그  ] level=info data={'message': '단계 처리', 'step': 1, 'of': 4}
+    ...
+  → 진행률 수신 4건, 로그 수신 4건
+  → 구독 스트림 수신 0건  (0이어야 정상)
+
+[B] 진행률 옵트인 없이 같은 도구 호출 (progress_callback 미지정)
+  → 진행률 수신 0건  (0이어야 정상)
+  → 로그 수신 3건  (log_level은 여전히 유효하므로 >0)
+
+[C] 실제 '변경'을 일으킴 (append_note)
+  → 구독 스트림 수신 1건  (1 이상이어야 정상)
+
+결론: 진행률·로그는 구독 스트림이 아니라 '그 요청의 응답 스트림'으로만 전달됨.
+
+[D] log_level 미지정 클라이언트로 long_task 호출
+  → 로그 수신 0건  (0이어야 정상)
+```
+
+확인할 점
+
+1. [A]에서 진행률 4건과 로그 4건을 받는 동안 구독 스트림은 0건임
+2. [B]처럼 진행률을 요청하지 않으면 진행률은 0건, [D]처럼 로그 수준을 정하지 않으면 로그는 0건임
+3. [C]처럼 실제 변경(메모 추가)이 생길 때만 구독 스트림이 반응함
+
+## 실습 6. Tasks 실습
+
+### 무엇을 실습하나
+
+- 오래 걸리는 작업을 요청하면 결과 대신 작업 번호(`taskId`)를 먼저 받고, 그 번호로 상태를 조회(`tasks/get`)하는 흐름
+- 완료(`completed`), 실패(`failed`), 취소(`cancelled`)를 상태별로 처리
+- Tasks는 코어 규칙이 아닌 공식 확장이라 SDK에 기본 구현이 없음. 확장 API로 직접 구현한 코드를 실행
+- 파일: `tasks/server/batch_server.py`, `tasks/server/tasks_extension.py`(서버), `tasks/client/client.py`(클라이언트)
+
+### 실행 방법
+
+```powershell
+python tasks/client/client.py
+```
+
+### 실행 결과
+
+```text
+[시나리오 1] 완료 — taskId 발급 → tasks/get 폴링 → completed
+  [tasks] 작업 핸들 수신: taskId=task-a7c9cc510d45 status=working pollInterval=300ms
+  [tasks] 폴링 #1: status=working (1/4 처리 중)
+  [tasks] 폴링 #4: status=completed (작업이 완료되었습니다.)
+  최종 결과   : 배치 완료: 4건 처리
+
+[시나리오 2] 실패 — 2번째 항목에서 예외 → failed
+  [tasks] 폴링 #2: status=failed (2번째 항목 처리 중 오류 발생)
+  최종 결과   : [작업 실패] 2번째 항목 처리 중 오류 발생
+
+[시나리오 3] 취소 — 작업 핸들만 받고 tasks/cancel 호출
+  취소 요청 : status=cancelled (클라이언트 요청으로 취소되었습니다.)
+
+[시나리오 4] 대조 — 확장을 선언하지 않으면 같은 도구가 동기 실행됨
+  결과: 배치 완료: 3건 처리
+
+모든 시나리오 완료
+```
+
+확인할 점
+
+1. 시나리오 1에서 `working`이 몇 번 이어진 뒤 `completed`와 최종 결과가 나옴
+2. 시나리오 2와 3에서 `failed`와 `cancelled`가 나오면 더 이상 조회하지 않음
+3. 시나리오 4처럼 클라이언트가 확장을 선언하지 않으면 같은 도구가 끝날 때까지 기다리는 일반 호출로 동작함
+
+`taskId` 값은 실행할 때마다 다름.  
+시나리오 2에서 `RuntimeError: 2번째 항목 처리 중 오류 발생` 오류 기록이 보이는 것은 실패를 일부러 일으킨 결과라 정상임.
+
+## 추가 실습: 이미지 생성 MCP 개발
+
+### 무엇을 실습하나
+
+- MCP 서버가 외부 AI 서비스(OpenAI 이미지 API)와 연결되는 구조
+- 텍스트로 이미지를 만들거나 기존 이미지를 편집하고, 결과를 로컬 파일로 저장
+- 기본 실습과 달리 OpenAI API 키가 필요하며 실제 호출 비용이 생길 수 있음
+
+### 실행 방법
+
+가상환경을 켠 상태에서 라이브러리를 추가로 설치함.
+
+```powershell
+python -m pip install -r gpt-images/requirements.txt
+```
+
+API 키는 대화창이나 도구 인자로 넘기지 않고, `gpt-images/.env` 파일 또는 `OPENAI_API_KEY` 환경변수에 직접 넣음.  
+서버 실행, Claude Code와 Codex 등록, 결과 파일 위치는 [GPT Image MCP 안내](gpt-images/README.md)를 따름.  
+서버를 처음부터 만들어 보는 지시문은 [GPT Image MCP 개발 프롬프트](gpt-images/PROMPT.md)에 있음.
+
+### 실행 결과
+
+실제 이미지 생성은 비용이 들어 이 안내를 만들 때 실행하지 않음.  
+확인한 범위(도구 2개, 리소스 2개, 프롬프트 3개 목록 조회와 API 키가 없을 때의 안내)는
+[GPT Image MCP 안내의 검증 범위](gpt-images/README.md#검증-범위)에 있음.
 
 ## 문제가 생겼을 때
 
-1. 현재 위치가 `hands-on/mcp`인지 확인합니다.
-2. 명령 앞의 Python 경로가 `.venv`를 가리키는지 확인합니다.
-3. `ModuleNotFoundError`가 나오면 네 `requirements.txt` 설치 명령을 다시 실행합니다.
-4. STDIO 서버의 표준 출력은 프로토콜 통로입니다. 서버 로그를 추가할 때는 표준 오류를 사용합니다.
+| 증상 | 확인할 내용 |
+|---|---|
+| `python`이 가상환경을 가리키지 않음 | 프롬프트 앞에 `(.venv)`가 있는지 확인. 없으면 켜기 명령을 다시 실행. Windows는 `(Get-Command python).Source`, macOS는 `which python`으로 경로 확인 |
+| `Activate.ps1`을 실행할 수 없다는 오류 | `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force`를 먼저 실행 |
+| `ModuleNotFoundError` | 가상환경을 켠 상태에서 [2단계 라이브러리 설치](#2단계-라이브러리-설치)를 다시 실행 |
+| 실습 2에서 서버에 접속하지 못함 | 터미널 A의 서버가 켜져 있는지, 주소가 `http://127.0.0.1:8000/mcp`인지 확인 |
+| 실습 2 서버가 시작되지 않음 | 8000번 포트를 다른 프로그램이 쓰는지 확인. 바꿀 때는 서버의 `PORT`와 클라이언트의 `SERVER_URL`을 함께 고침 |
+| 날씨가 늦거나 실패함 | 인터넷 연결과 wttr.in 상태를 확인하고 잠시 뒤 다시 실행 |
+| stdio 서버에 로그를 추가했더니 멈춤 | stdio에서 표준 출력은 MCP 메시지 통로임. 로그는 표준 오류(`sys.stderr`)로 씀 |
+
+실습별 파일 구성과 흐름은 각 폴더의 안내에서 더 자세히 볼 수 있음.
+
+- [실습 1과 2: 계산기와 날씨](simple/client/README.md)
+- [실습 3: MRTR 여행 플래너](mrtr/client/README.md)
+- [실습 4와 5: 변경 알림, 진행률과 로그](subscriptions/client/README.md)
+- [실습 6: Tasks 확장](tasks/client/README.md)

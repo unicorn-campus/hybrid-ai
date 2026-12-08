@@ -3,7 +3,7 @@
 여행지를 알아야 그 도시에 맞는 기간과 예산을 물을 수 있습니다. 이 예제는 필요한 답을 한 단계씩 받고,
 앞의 답으로 다음 질문을 만드는 MRTR(Multi Round-Trip Requests) 흐름을 보여 줍니다.
 
-- [공용 설치와 전체 실행 순서](../../README.md)
+- [공용 설치와 전체 실행 순서](../../README.md#가상환경-설정과-라이브러리-설치)
 - [상세 교재 3.3절](https://github.com/cna-bootcamp/aistudy/blob/main/agentic-ai/textbook/15.MCP.md#33-mrtr-실습)
 
 ## 실행 흐름
@@ -28,22 +28,12 @@
 
 ## 실행
 
-다음 명령은 `hands-on/mcp`에서 실행합니다.
-
-### Windows PowerShell
+다음 명령은 `hands-on/mcp`에서 [가상환경을 켠 상태](../../README.md#가상환경-설정과-라이브러리-설치)로 실행합니다.
 
 ```powershell
-./.venv/Scripts/python.exe mrtr/client/client.py --auto
-./.venv/Scripts/python.exe mrtr/client/client.py --interactive
-./.venv/Scripts/python.exe mrtr/client/client.py --decline
-```
-
-### macOS와 Linux
-
-```bash
-./.venv/bin/python mrtr/client/client.py --auto
-./.venv/bin/python mrtr/client/client.py --interactive
-./.venv/bin/python mrtr/client/client.py --decline
+python mrtr/client/client.py --auto
+python mrtr/client/client.py --interactive
+python mrtr/client/client.py --decline
 ```
 
 | 모드 | 용도 |
@@ -80,4 +70,4 @@
 | 라운드 상한 오류 | 질문 의존성이 끝나는지 확인. 기본 상한 안에서 세 라운드가 끝나야 함 |
 | 같은 질문이 반복됨 | 질문 문구와 `requestState`가 라운드 사이에 일관되게 전달되는지 확인 |
 | 서버 재시작 뒤 이전 상태 검증 실패 | 임시 키는 프로세스를 다시 시작하면 바뀌므로 정상 동작 |
-| 모듈을 찾지 못함 | [공용 설치 절차](../../README.md)로 MRTR 요구사항 설치 |
+| 모듈을 찾지 못함 | [공용 설치 절차](../../README.md#가상환경-설정과-라이브러리-설치)로 MRTR 요구사항 설치 |
