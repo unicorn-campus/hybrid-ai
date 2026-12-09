@@ -1,0 +1,10 @@
+{
+  "client_id": "https://appinfo/client.json",
+  "client_name": "상비약 도우미",
+  "client_uri": "https://appinfo/",
+  "redirect_uris": ["http://localhost:8020/callback"],
+  "grant_types": ["authorization_code"],
+  "response_types": ["code"],
+  "token_endpoint_auth_method": "none",
+  "scope": "otc:recommend profile:read"
+}

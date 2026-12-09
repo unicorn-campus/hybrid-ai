@@ -1,0 +1,12 @@
+# 앱 정보 문서 웹서버. https://appinfo/client.json 을 게시함
+{
+	skip_install_trust          # 컨테이너 안이라 신뢰 저장소 설치는 건너뜀
+	auto_https disable_redirects
+}
+
+appinfo {
+	tls internal                # Caddy가 만든 로컬 인증 기관으로 HTTPS 인증서 발급
+	root * /srv
+	file_server
+	log
+}

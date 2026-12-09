@@ -1,0 +1,54 @@
+# CIMD Public Client 인가 실습: PC 한 대에서 컨테이너로 실행
+#   pc      : 네트워크 공간 하나. auth, mcp, host가 함께 써서 셋 다 localhost로 서로를 부름
+#   appinfo : 앱 정보 문서(client.json)를 HTTPS로 게시(Caddy, 자체 로컬 인증 기관)
+#   auth    : CIMD를 지원하는 인가 서버(9000)
+#   mcp     : 상비약 추천 MCP 서버(8010)
+#   host    : 호스트앱 화면과 MCP 클라이언트(8020). Public Client
+name: cimd-lab
+
+services:
+  pc:
+    image: python:3.12-slim
+    command: ["sleep", "infinity"]
+    ports:                      # PC의 브라우저가 들어오는 문. 이 PC에서만 접속 가능
+      - "127.0.0.1:8020:8020"   # 호스트앱 화면
+      - "127.0.0.1:9000:9000"   # 인가 서버(로그인과 동의 화면)
+      - "127.0.0.1:8010:8010"   # MCP 서버(토큰 없이 부르는 실패 확인용)
+
+  appinfo:
+    image: caddy:2-alpine
+    volumes:
+      - ./appinfo/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./appinfo/site:/srv:ro
+      - caddy_data:/data        # 로컬 인증 기관의 루트 인증서가 여기에 생김
+
+  auth:
+    build: .
+    image: cimd-lab-python
+    network_mode: "service:pc"
+    depends_on: [pc, appinfo]
+    volumes:
+      - ./auth:/app/auth:ro
+      - caddy_data:/caddy-data:ro   # appinfo의 루트 인증서를 읽어 HTTPS를 검증
+    command: ["python", "auth/auth_server.py"]
+
+  mcp:
+    build: .
+    image: cimd-lab-python
+    network_mode: "service:pc"
+    depends_on: [pc, auth]
+    volumes:
+      - ./mcp_server:/app/mcp_server:ro
+    command: ["python", "mcp_server/otc_server.py"]
+
+  host:
+    build: .
+    image: cimd-lab-python
+    network_mode: "service:pc"
+    depends_on: [pc, mcp]
+    volumes:
+      - ./host:/app/host:ro
+    command: ["python", "host/host_app.py"]
+
+volumes:
+  caddy_data:

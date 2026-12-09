@@ -1,0 +1,6 @@
+{
+  "client_id": "https://appinfo/client.json",
+  "client_name": "주소가 다른 문서(실패 확인용)",
+  "redirect_uris": ["http://localhost:8020/callback"],
+  "token_endpoint_auth_method": "none"
+}
