@@ -29,7 +29,7 @@ PC 브라우저
 | `appinfo/site/client.json` | 앱 정보 문서. `client_id`는 이 문서 자신의 주소 |
 | `appinfo/Caddyfile` | 앱 정보 문서를 HTTPS로 게시. `tls internal`로 Caddy가 만든 로컬 인증 기관의 인증서 사용 |
 | `auth/auth_server.py` | 인가 서버. 문서 가져오기와 검증, 로그인과 동의 화면, PKCE 확인, JWT 발급 |
-| `auth/users.json` | 실습용 데모 사용자 2명과 비밀번호 |
+| `auth/users.json` | 실습용 데모 사용자 2명과 비밀번호(비밀번호 = 사용자 ID) |
 | `mcp_server/otc_server.py` | MCP 서버. JWT 확인 후 도구 `recommend_otc(symptom)` 제공 |
 | `mcp_server/otc_data.json` | 상비약, 증상별 후보, 사용자별 건강 정보(학습용 예시 데이터) |
 | `host/host_app.py` | 호스트앱. SDK `OAuthClientProvider`에 `client_metadata_url`을 주어 CIMD로 인가 받음 |
@@ -61,11 +61,30 @@ docker compose up -d --build
 docker compose ps
 ```
 
+### 데모 사용자
+
+| 사용자 ID | 비밀번호 | 등록된 건강 정보 | 「두통」 추천에서 빠지는 약 |
+|---|---|---|---|
+| `user-a` | `user-a` | 아세트아미노펜 알레르기 | 타이레놀정 |
+| `user-b` | `user-b` | 위장 질환(소염진통제 피함) | 애드빌정, 탁센 |
+
+비밀번호는 실습 편의상 사용자 ID와 같게 둠. 실제 값은 `auth/users.json`에서 확인함.
+
+```powershell
+Get-Content auth/users.json
+```
+
+macOS와 Linux는 `cat auth/users.json`을 씀.  
+사용자를 추가하거나 비밀번호를 바꾸려면 이 파일을 고친 뒤 `docker compose restart auth`를 실행함.  
+건강 정보는 `mcp_server/otc_data.json`의 `profiles`에 있음.
+
+### 진행 순서
+
 브라우저에서 `http://localhost:8020`을 열고 진행함.
 
 1. **로그인** 버튼을 누름 → 인가 서버의 로그인과 동의 화면으로 이동
 2. 화면 맨 위의 앱 이름 「상비약 도우미」는 인가 서버가 앱 정보 문서에서 읽어 온 값임
-3. `auth/users.json`의 `user-a`와 비밀번호를 넣고 **로그인하고 허용**을 누름
+3. 사용자 `user-a`, 비밀번호 `user-a`를 넣고 **로그인하고 허용**을 누름
 4. 호스트앱 화면에 받은 토큰 내용(iss, sub, aud, client_id, scope)이 보임
 5. 증상에 `두통`을 넣고 **추천 받기**를 누름
 

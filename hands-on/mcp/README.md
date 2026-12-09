@@ -505,7 +505,8 @@ docker compose up -d --build
 ```
 
 브라우저에서 `http://localhost:8020`을 열고 **로그인**을 누름.  
-사용자와 비밀번호는 `cimd_auth/auth/users.json`에 있음.
+데모 사용자는 `user-a`, `user-b`이고 비밀번호는 사용자 ID와 같음.  
+확인 방법과 사용자별 건강 정보는 [실습 8 안내의 데모 사용자](cimd_auth/README.md#데모-사용자)에 있음.
 
 ### 실행 결과
 

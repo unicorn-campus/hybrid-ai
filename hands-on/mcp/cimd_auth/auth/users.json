@@ -1,10 +1,10 @@
 {
   "user-a": {
-    "password": "demo-a-d4d0",
+    "password": "user-a",
     "name": "사용자 A"
   },
   "user-b": {
-    "password": "demo-b-2bb9",
+    "password": "user-b",
     "name": "사용자 B"
   }
 }
