@@ -1,0 +1,3 @@
+# 서버(server/), 호스트앱(host/), 프론트엔드 흉내(frontend/)를 같은 가상환경에서 실행함
+mcp[cli]>=2.0.0,<3.0.0   # MCP Python SDK v2 — ttlMs, cacheScope 캐시 힌트는 2026-07-28 기능
+fastapi>=0.115           # 호스트앱 백엔드(웹 API)

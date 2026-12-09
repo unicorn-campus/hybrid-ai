@@ -1,7 +1,7 @@
 # MCP 실습
 
 MCP 서버와 클라이언트가 요청과 응답을 주고받는 과정을 직접 실행해 확인하는 실습임.  
-계산기처럼 단순한 호출부터 MRTR, 변경 알림, 진행률과 로그, 오래 걸리는 작업(Tasks)까지 차례로 실행함.
+계산기처럼 단순한 호출부터 MRTR, 변경 알림, 진행률과 로그, 캐시 힌트, 오래 걸리는 작업(Tasks)까지 차례로 실행함.
 
 | 순서 | 실습 | 서버를 먼저 켜나 |
 |---|---|---|
@@ -11,7 +11,8 @@ MCP 서버와 클라이언트가 요청과 응답을 주고받는 과정을 직�
 | 3 | [MRTR 실습](#실습-3-mrtr-실습) | 아니요 |
 | 4 | [변경 알림 구독 실습](#실습-4-변경-알림-구독-실습) | 아니요 |
 | 5 | [진행률과 로그 알림](#실습-5-진행률과-로그-알림) | 아니요 |
-| 6 | [Tasks 실습](#실습-6-tasks-실습) | 아니요 |
+| 6 | [캐시 힌트 실습](#실습-6-캐시-힌트-실습) | 예(터미널 3개) |
+| 7 | [Tasks 실습](#실습-7-tasks-실습) | 아니요 |
 | 추가 | [이미지 생성 MCP 개발](#추가-실습-이미지-생성-mcp-개발) | 아니요(API 키 필요) |
 
 개념 설명은 아래 교재를 함께 참고함.  
@@ -23,7 +24,7 @@ MCP 서버와 클라이언트가 요청과 응답을 주고받는 과정을 직�
 
 - Python 3.11 이상
 - 인터넷 연결: 라이브러리 설치와 실습 2(날씨)에 필요
-- 기본 실습 6개에는 Docker, 데이터베이스, API 키가 필요 없음
+- 기본 실습 7개에는 Docker, 데이터베이스, API 키가 필요 없음
 - 모든 명령은 저장소의 `hands-on/mcp` 폴더에서 실행
 
 ### 1단계. 가상환경 만들고 켜기
@@ -63,6 +64,7 @@ python -m pip install -r simple/client/requirements.txt
 python -m pip install -r mrtr/client/requirements.txt
 python -m pip install -r subscriptions/client/requirements.txt
 python -m pip install -r tasks/client/requirements.txt
+python -m pip install -r cache_hints/requirements.txt
 ```
 
 ### 3단계. 설치 확인
@@ -377,7 +379,66 @@ python subscriptions/client/request_scoped_client.py
 2. [B]처럼 진행률을 요청하지 않으면 진행률은 0건, [D]처럼 로그 수준을 정하지 않으면 로그는 0건임
 3. [C]처럼 실제 변경(메모 추가)이 생길 때만 구독 스트림이 반응함
 
-## 실습 6. Tasks 실습
+## 실습 6. 캐시 힌트 실습
+
+### 무엇을 실습하나
+
+- 프론트엔드의 요청을 받는 백엔드(호스트앱)가 MCP 서버를 쓰는 구조에서 캐시 힌트(`ttlMs`, `cacheScope`)가 동작하는 모습
+- 서버는 `cache_hints`로 메서드별 유효 시간과 공유 범위만 정하고, 호스트앱에는 캐시 코드가 없음
+- 호스트앱은 로그인한 사용자마다 MCP `Client`를 하나 만들어 세션 동안 살려 둠. 요청마다 새로 만드는 방식과 서버 처리 횟수를 비교
+- 파일: `cache_hints/server/drug_server.py`(서버), `cache_hints/host/host_app.py`(호스트앱),
+  `cache_hints/frontend/frontend_sim.py`(프론트엔드 흉내)
+
+### 실행 방법
+
+터미널 3개를 쓰며, **세 터미널 모두 가상환경을 켠 상태**여야 함.
+
+```powershell
+# 터미널 A: MCP 서버(8010번 포트)
+python cache_hints/server/drug_server.py
+```
+
+```powershell
+# 터미널 B: 호스트앱 백엔드(8020번 포트)
+python cache_hints/host/host_app.py
+```
+
+```powershell
+# 터미널 C: 프론트엔드 흉내(10초쯤 걸림)
+python cache_hints/frontend/frontend_sim.py
+```
+
+### 실행 결과
+
+터미널 C(프론트엔드 흉내)
+
+```text
+로그인 완료: user-a, user-b (열린 세션 2개)
+
+① A 도구 목록  →  MCP 서버 +1  [tools/list user-a 1번]
+② A 도구 목록 2번 더  →  MCP 서버 +0  [서버에 안 감]
+③ B 도구 목록  →  MCP 서버 +1  [tools/list user-b 1번]
+④ A 장바구니 2번  →  MCP 서버 +1  [resources/read user-a 1번]
+      응답: {'cart': '타이레놀 1개, 판콜 1개'}
+⑤ B 장바구니  →  MCP 서버 +1  [resources/read user-b 1번]
+      응답: {'cart': '베아제 2개'}
+⑥ 5.5초 뒤 A 장바구니, A 도구 목록  →  MCP 서버 +1  [resources/read user-a 1번]
+⑦ A 새로고침 버튼(refresh=true)  →  MCP 서버 +1  [tools/list user-a 1번]
+⑧ 비교용: 요청마다 새 Client로 3번  →  MCP 서버 +3  [tools/list user-a 3번]
+⑨ A 로그아웃  →  MCP 서버 +0  [서버에 안 감]
+      응답: 로그아웃 뒤 같은 세션으로 요청 → 401 로그인이 필요함
+```
+
+확인할 점
+
+1. ②처럼 같은 사용자의 반복 요청은 `+0`이 나옴. 호스트앱 안 그 사용자의 `Client`가 캐시에서 꺼냄
+2. ④와 ⑤의 장바구니 내용이 사용자마다 다름. `private` 결과는 사용자끼리 섞이지 않음
+3. ⑥에서 유효 시간 5초가 지난 장바구니만 다시 받고, 60초짜리 도구 목록은 캐시에서 꺼냄
+4. ⑧처럼 요청마다 새 `Client`를 만들면 3번 모두 서버로 감. 캐시가 `Client`와 함께 매번 사라지기 때문임
+
+단계별 이유와 실제 서비스로 옮길 때 바꿀 점은 [실습 6 안내](cache_hints/README.md)에 있음.
+
+## 실습 7. Tasks 실습
 
 ### 무엇을 실습하나
 
@@ -459,6 +520,7 @@ API 키는 대화창이나 도구 인자로 넘기지 않고, `gpt-images/.env` 
 | 실습 2에서 서버에 접속하지 못함 | 터미널 A의 서버가 켜져 있는지, 주소가 `http://127.0.0.1:8000/mcp`인지 확인 |
 | 실습 2 서버가 시작되지 않음 | 8000번 포트를 다른 프로그램이 쓰는지 확인. 바꿀 때는 서버의 `PORT`와 클라이언트의 `SERVER_URL`을 함께 고침 |
 | 날씨가 늦거나 실패함 | 인터넷 연결과 wttr.in 상태를 확인하고 잠시 뒤 다시 실행 |
+| 실습 6이 접속하지 못함 | 터미널 A(8010번 포트)와 터미널 B(8020번 포트)가 모두 켜져 있는지 확인 |
 | stdio 서버에 로그를 추가했더니 멈춤 | stdio에서 표준 출력은 MCP 메시지 통로임. 로그는 표준 오류(`sys.stderr`)로 씀 |
 
 실습별 파일 구성과 흐름은 각 폴더의 안내에서 더 자세히 볼 수 있음.
@@ -466,4 +528,5 @@ API 키는 대화창이나 도구 인자로 넘기지 않고, `gpt-images/.env` 
 - [실습 1과 2: 계산기와 날씨](simple/client/README.md)
 - [실습 3: MRTR 여행 플래너](mrtr/client/README.md)
 - [실습 4와 5: 변경 알림, 진행률과 로그](subscriptions/client/README.md)
-- [실습 6: Tasks 확장](tasks/client/README.md)
+- [실습 6: 캐시 힌트](cache_hints/README.md)
+- [실습 7: Tasks 확장](tasks/client/README.md)
